@@ -54,6 +54,26 @@ this list and nothing is lost on the way. Each line says what to set and why.
   does https. The keys made at the first start are printed once and must be copied into `.env` at once. Settings and
   data never go into the image (`Dockerfile.dockerignore`, checked in CI).
 
+## Windows (part 12b-3)
+
+- **setup.exe** (`zoe-setup.iss`, built from the release ZIP with Inno Setup): asks whether phones and other computers
+  on the church network use Zoe or only this computer, and for an internet name if there is one, then runs
+  `install.ps1` in a window. Windows 10 or 11 (64-bit) or Windows Server, as administrator, with internet during the
+  installation (or the offline pack).
+- **Everything lives in `C:\ZionEXZoe`**: its own PostgreSQL 17 (Windows service `ZionEXZoeDB`, port 5432 or the next
+  free one), PHP 8.4 and Caddy; started at boot by scheduled tasks (`ZionEX Zoe Web`, `PHP 1-6`, `Scheduler`). The
+  Suite or another program on the same PC is left alone; only port 443 must be free (port 80 too for the certificate
+  link and http to https).
+- **Passwords** made for the installation are in `C:\ZionEXZoe\installer-secrets.txt`; `.env` and `storage` are
+  readable by administrators only. The backup passphrase is shown once at the end: write it down.
+- **Updates:** run the newer setup.exe (or `install.ps1 -Release <zip>`): the tasks stop, **a backup is made first**
+  (nothing changes if it fails), the code is replaced, `.env` and the church's files are kept.
+- **No internet at the installation:** run `offline-pack.ps1` beforehand on a PC with internet and put the
+  `offline-pack` folder beside setup.exe; each file is checked against its fingerprint.
+- **Uninstalling** removes the tasks, the firewall rule, the certificate and the database service, and keeps
+  `C:\ZionEXZoe` (database, files, backups).
+- **Mac:** not a supported server (owner 2026-12-12); Macs use Zoe in the browser.
+
 ## Uploads (part 10c, the podcast)
 
 Sermon audio is often 30 to 60 MB, and Zoe takes up to `PODCAST_MAX_MB` (200 by default). PHP's defaults are
