@@ -8,3 +8,6 @@ node_modules/
 # Release builds (release:build)
 /dist
 !installer/docker/.env.docker.example
+
+# The installation guide PDF (npm run manual): rebuilt locally, not kept in git
+/docs/manual/*.pdf
