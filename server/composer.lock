@@ -8230,16 +8230,16 @@
         },
         {
             "name": "synclytics/zionex-platform",
-            "version": "v0.7.0",
+            "version": "v0.7.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/washeeb/zionex-platform.git",
-                "reference": "6c86c307ec059be45945bf96f9e4d9027796db6c"
+                "reference": "1c90a5223b917b8fb7366d1e41a5f34cf9957499"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/6c86c307ec059be45945bf96f9e4d9027796db6c",
-                "reference": "6c86c307ec059be45945bf96f9e4d9027796db6c",
+                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/1c90a5223b917b8fb7366d1e41a5f34cf9957499",
+                "reference": "1c90a5223b917b8fb7366d1e41a5f34cf9957499",
                 "shasum": ""
             },
             "require": {
@@ -8285,10 +8285,10 @@
             ],
             "description": "ZionEX Platform: the parts every ZionEX app shares (licensing, audit trail and outbox).",
             "support": {
-                "source": "https://github.com/washeeb/zionex-platform/tree/v0.7.0",
+                "source": "https://github.com/washeeb/zionex-platform/tree/v0.7.1",
                 "issues": "https://github.com/washeeb/zionex-platform/issues"
             },
-            "time": "2026-12-12T12:19:25+00:00"
+            "time": "2026-12-12T19:27:05+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",

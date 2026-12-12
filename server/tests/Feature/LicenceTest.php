@@ -31,6 +31,17 @@ it('refuses a ZionEX key, a key for another installation and a key it did not si
     expect(DB::table('licenses')->count())->toBe(0);
 });
 
+it('words its licence messages in Zoe\'s own menu, not the Suite\'s', function () {
+    $l = app(Licence::class);
+    $l->activate($this->actor, licenceKey(['fingerprint' => 'another machine']));
+    expect($l->status()['message'])->toContain('(Church → Licence)')->not->toContain('Settings');
+
+    $l->activate($this->actor, licenceKey(['server_url' => 'https://licence.example', 'checkin_days' => 30]));
+    $this->travel(40)->days();
+    Licence::forget();
+    expect($l->status()['message'])->toContain('Connect the server to the internet')->not->toContain('head office');
+});
+
 it('opens a paid extra only when the licence names it', function () {
     $l = app(Licence::class);
     $l->activate($this->actor, licenceKey(['features' => null]));
