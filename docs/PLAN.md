@@ -172,6 +172,11 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     - 12b-2 (built 2026-12-12): `installer/ubuntu/install.sh` (PHP 8.4, PostgreSQL 17, Caddy with https; a backup
       before every update; shared server with `--instance`) and `installer/docker` (Zoe, PostgreSQL, Caddy for https
       with `--profile https`); both travel in the release ZIP and are tested in CI (`packaging.yml`). Next 12b-3.
+    - 12b-3 (built 2026-12-12): `installer/windows/install.ps1` (its own PostgreSQL 17, PHP 8.4 and Caddy in
+      `C:\ZionEXZoe`, so the Suite or another program on the same PC is left alone; a backup before every update),
+      `zoe-setup.iss` (setup.exe: church network or this computer only, an optional internet name) and
+      `offline-pack.ps1` (the backup route with no internet). Tested in CI, also with every download site blocked.
+      Owner 2026-12-12: no Mac route for now. 12b done; next 12c, the installation guide PDF.
 
 ## Still to settle
 
