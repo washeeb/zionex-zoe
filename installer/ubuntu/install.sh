@@ -196,8 +196,12 @@ ART storage:link --no-interaction >/dev/null 2>&1 || true
 ART optimize --no-interaction
 
 say "6/9 Web server (Caddy + PHP-FPM, https only)"
-if ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy | grep -q .; then
-  die "another program uses port 80 or 443: $(ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy | head -1)"
+# Another program on port 80 or 443 would stop Caddy. With --ci Zoe listens on 127.0.0.1 only, so a program on another
+# address (a test machine's own proxy on 127.0.0.2, say) is no clash there.
+PORT_USERS="$(ss -ltnpH '( sport = :80 or sport = :443 )' | grep -v caddy || true)"
+[ "$CI_MODE" = 1 ] && PORT_USERS="$(printf '%s\n' "$PORT_USERS" | awk '$4 ~ /^(127\.0\.0\.1|0\.0\.0\.0|\*|\[::\]):/' || true)"
+if [ -n "$(printf '%s' "$PORT_USERS" | tr -d '[:space:]')" ]; then
+  die "another program uses port 80 or 443: $(printf '%s\n' "$PORT_USERS" | head -1)"
 fi
 # Sermon audio for the podcast: up to PODCAST_MAX_MB (200) per file, so PHP and Caddy take 210 MB.
 sed -i -e 's/^upload_max_filesize.*/upload_max_filesize = 200M/' -e 's/^post_max_size.*/post_max_size = 210M/' -e 's/^max_input_time.*/max_input_time = 600/' \
