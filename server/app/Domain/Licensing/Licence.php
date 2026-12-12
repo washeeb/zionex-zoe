@@ -161,6 +161,7 @@ final class Licence
             movedSince: $at($meta('moved_detected_at')), lastCheckin: $at($row->last_checkin_at ?? $row->activated_at),
             revoked: $row->revoked_at !== null || $row->checkin_status === 'revoked', revokedMessage: $row->checkin_message,
             warnDays: (int) config('zoe.license.warn_days', 30),
+            licencePage: 'Church → Licence', serverName: 'the server',
         ));
         if ($s['moved_since'] !== null && $meta('moved_detected_at') === null) {
             DB::table('system_meta')->updateOrInsert(['key' => 'moved_detected_at'], ['value' => $s['moved_since']->format(DATE_ATOM), 'updated_at' => now()]);
