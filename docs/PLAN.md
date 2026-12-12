@@ -177,6 +177,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
       `zoe-setup.iss` (setup.exe: church network or this computer only, an optional internet name) and
       `offline-pack.ps1` (the backup route with no internet). Tested in CI, also with every download site blocked.
       Owner 2026-12-12: no Mac route for now. 12b done; next 12c, the installation guide PDF.
+    - 12c (built 2026-12-12): the installation guide, `docs/manual/*.md` (15 chapters, lay-person wording with the
+      reason for each step), built into `docs/manual/ZionEX-Zoe-Installation-Guide.pdf` by `npm run manual` (web
+      folder; the PDF is not in git). Part 12 done.
 
 ## Still to settle
 
