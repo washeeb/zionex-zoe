@@ -2,6 +2,7 @@
 
 namespace App\Domain\Messages\Gateways;
 
+use App\Domain\Messages\Credit;
 use App\Domain\Messages\MessagingException;
 use App\Models\MessageSetting;
 
@@ -20,14 +21,18 @@ class Gateways
             'arkesel' => new Arkesel($c['api_key']),
             'mnotify' => new Mnotify($c['api_key']),
             'twilio' => new Twilio($c['account_sid'], $c['auth_token']),
+            'synclytics' => Credit::gateway('sms'),
         };
     }
 
-    /** The church's own WhatsApp Business account. */
+    /** The church's own WhatsApp Business account, or SyncLytics' number on SyncLytics credit. */
     public function whatsapp(MessageSetting $settings): SmsGateway
     {
         if (! $settings->whatsappReady()) {
             throw new MessagingException('Set up WhatsApp first (Messages → Message settings).');
+        }
+        if ($settings->whatsappVia() === 'synclytics') {
+            return Credit::gateway('whatsapp');
         }
         $w = $settings->whatsapp;
 

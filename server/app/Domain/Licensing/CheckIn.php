@@ -2,6 +2,7 @@
 
 namespace App\Domain\Licensing;
 
+use App\Domain\Messages\Credit;
 use App\Models\Church;
 use App\Models\ChurchUnit;
 use App\Models\User;
@@ -70,6 +71,7 @@ final class CheckIn
                     'checkin_message' => isset($answer['message']) ? mb_substr((string) $answer['message'], 0, 255) : null,
                     'revoked_at' => $status === 'revoked' ? ($row->revoked_at ?? now()) : null, 'updated_at' => now()]);
                 $this->remember($answer['latest'] ?? null);
+                Credit::remember($answer['messages'] ?? null); // SyncLytics message credit, if the church bought any
                 $this->audit->recordRef($actor, 'licence.checked_in', 'license', $row->id, ['status' => [$row->checkin_status, $status]]);
             });
             Licence::forget();

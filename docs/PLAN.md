@@ -80,8 +80,10 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - WhatsApp built 2026-12-13 (free, owner): through the church's own WhatsApp Business account (Cloud API), one
      approved template with one blank; messages, reminders, saved wordings and the stop list; delivery reports and
      STOP replies by a signed webhook. Receipts and sign-in codes stay on SMS and e-mail.
-   - Still to come: push comes with the member app (part 11). SyncLytics SMS/WhatsApp credit bundles (an option,
-     through a relay on the licence server) wait for the licence server and the owner's prices and provider.
+   - SyncLytics SMS/WhatsApp credit built 2026-12-13 (an option): the licence check-in grants it, messages go
+     through the licence server, which charges the credit (Suite part B1). It goes live once the licence server runs
+     and the owner has chosen the bundles, prices and SyncLytics' provider. Top-ups in SES Licensing are part B3.
+   - Still to come: push comes with the member app (part 11).
 7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
    annual giving statements; church accounts (income, expenses, budgets, bank), head-office remittances from
    assemblies.
