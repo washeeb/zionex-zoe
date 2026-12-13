@@ -172,6 +172,9 @@ Route::prefix('api')->group(function () {
             Route::post('backups', [Api\BackupController::class, 'store'])->middleware('throttle:6,1');
             Route::post('backups/check', [Api\BackupController::class, 'check'])->middleware('throttle:6,1');
             Route::get('backups/{id}/download', [Api\BackupController::class, 'download'])->whereUuid('id')->middleware('throttle:10,1');
+            Route::post('backups/destinations', [Api\BackupController::class, 'destinationStore'])->middleware('throttle:10,1');
+            Route::put('backups/destinations/{id}', [Api\BackupController::class, 'destinationUpdate'])->whereUuid('id')->middleware('throttle:10,1');
+            Route::delete('backups/destinations/{id}', [Api\BackupController::class, 'destinationDestroy'])->whereUuid('id');
 
             Route::get('units', [Api\StructureController::class, 'index']);
             Route::post('units', [Api\StructureController::class, 'store']);

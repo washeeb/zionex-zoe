@@ -31,10 +31,32 @@ The owner, the super admin and the IT administrator see this page:
 
 ## 10.4 Keep a copy away from the building
 
-The backups on the server are lost with the server (theft, fire, a failed disk). At least **once a week**, download
-the newest backup and keep it **somewhere else**: a USB disk kept at home, or the church's cloud storage.
+The backups on the server are lost with the server (theft, fire, a failed disk), so Zoe can copy each backup
+somewhere else by itself. On **Church → Backups**, under **Copies away from the server**, choose **Add a place**:
 
-**Why weekly:** if the worst happens, the church loses at most a week of records.
+| Kind of place | What you fill in |
+|---|---|
+| **Folder** (a USB drive, a second disk, a shared folder on another computer) | The folder, e.g. `E:\Backups` |
+| **S3-compatible storage** (Backblaze B2, Wasabi, Amazon S3, Cloudflare R2) | The address, region, bucket and the two keys the storage company gives you |
+| **Google Drive** | The church's own Google app keys and the Drive folder (your IT person sets these up once in Google Cloud) |
+| **Another server** (SFTP) | Its address, user name, password or key, and the folder |
+
+1. Give the place a name, choose its kind and fill in its settings.
+2. Choose how many copies it keeps (the newest are kept, older ones removed there).
+3. Choose **Test and save**. Zoe writes a small test file there and removes it; if that fails, it says why and saves
+   nothing.
+
+After each backup the list shows **Copied to 2 of 2 places**, or which place failed and why. A place's keys and
+passwords are stored encrypted and are never shown again (leave them empty when changing a place to keep them).
+
+**Why it is safe:** the copies are encrypted with the backup passphrase, so the storage company, or whoever finds the
+USB drive, cannot read them.
+
+**Why a USB drive needs care:** it must be plugged in at backup time (02:00). Take turns with two drives, one at the
+server and one at home, or use cloud storage, which is always there.
+
+You can still **Download** a backup and carry it yourself. Keep at least one copy away from the building, checked
+every week: if the worst happens, the church loses at most a week of records.
 
 ## 10.5 Putting a backup back (restore)
 

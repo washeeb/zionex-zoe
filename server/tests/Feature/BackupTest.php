@@ -3,10 +3,12 @@
 use App\Domain\Backup\BackupException;
 use App\Domain\Backup\Backups;
 use App\Domain\Staff\StaffService;
+use App\Models\BackupDestination;
 use App\Models\BackupRun;
 use App\Security\RoleCatalog;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
 // Backups (part 12b, owner 2026-12-12: free): the platform's engine, the list, the commands and who may ask.
@@ -117,4 +119,51 @@ it('makes a backup from the command line, and checks it', function () {
     $this->artisan('zoe:backup', ['--by' => 'Before the update'])->expectsOutputToContain('Backup made: ')->assertSuccessful();
     expect(BackupRun::query()->value('started_by'))->toBe('Before the update');
     $this->artisan('zoe:backup', ['--check' => true, '--no-drill' => true])->expectsOutputToContain('Reads back')->assertSuccessful();
+});
+
+it('copies each backup to the places set up, keeps their newest, and says which copy failed', function () {
+    [$church, $owner] = withOwner();
+    $usb = $this->tmp.'/usb';
+    File::ensureDirectoryExists($usb);
+    $pastor = app(StaffService::class)->add($owner, 'Pastor', 'pastor@example.test', 'Pastor-password-1', 'pastor', $church->headOffice());
+    $this->actingAs($pastor)->postJson('/api/backups/destinations', ['name' => 'USB', 'type' => 'folder', 'keep' => 2, 'config' => ['path' => $usb]])->assertForbidden();
+
+    // A place that cannot be written is not saved; the test copy says why.
+    $this->actingAs($owner)->postJson('/api/backups/destinations', ['name' => 'USB', 'type' => 'folder', 'keep' => 2, 'config' => ['path' => $this->tmp.'/not-plugged-in']])
+        ->assertUnprocessable()->assertJsonPath('message', fn ($m) => str_contains($m, 'test copy failed') && str_contains($m, 'USB drive'));
+    $id = $this->actingAs($owner)->postJson('/api/backups/destinations', ['name' => 'USB drive', 'type' => 'folder', 'keep' => 2, 'config' => ['path' => $usb]])
+        ->assertCreated()->json('id');
+    expect(glob($usb.'/*'))->toBeEmpty(); // the test file was removed
+    // S3 settings are kept encrypted, and the secret is never sent back to the page.
+    $s3 = BackupDestination::query()->create(['name' => 'Cloud', 'type' => 's3', 'keep' => 5, 'is_active' => true,
+        'config' => ['endpoint' => 'https://s3.example.test', 'region' => 'x', 'bucket' => 'b', 'prefix' => '', 'key' => 'AKID', 'secret' => 'very-secret-key']]);
+    expect(DB::table('backup_destinations')->where('id', $s3->id)->value('config'))->not->toContain('very-secret-key');
+    Http::fake(['s3.example.test/*' => Http::response('<Error><Message>Access Denied</Message></Error>', 403)]);
+
+    $backups = app(Backups::class);
+    foreach ([1, 2, 3] as $i) {
+        $run = $backups->run('Test');
+        $this->travel(1)->seconds();
+    }
+    expect($run->status)->toBe('ok')->and(collect($run->copies)->firstWhere('name', 'USB drive')['ok'])->toBeTrue()
+        ->and(collect($run->copies)->firstWhere('name', 'Cloud')['ok'])->toBeFalse()
+        ->and($run->error)->toContain('Not copied to Cloud')->toContain('Access Denied')
+        ->and(glob($usb.'/*.synbak'))->toHaveCount(2)
+        ->and(is_file($usb.'/'.$run->file_name))->toBeTrue();
+
+    $list = $this->actingAs($owner)->getJson('/api/backups')->assertOk();
+    $cloud = collect($list->json('destinations'))->firstWhere('name', 'Cloud');
+    expect($cloud['config']['secret'])->toBe('••••')->and($cloud['config']['key'])->toBe('AKID')->and($cloud['last_error'])->toContain('Access Denied')
+        ->and(json_encode($list->json()))->not->toContain('very-secret-key')
+        ->and(collect($list->json('types'))->pluck('type')->all())->toBe(['folder', 's3', 'gdrive', 'sftp']);
+
+    // Changing a place with the secret left empty keeps the saved one; switched off, it is not tested or copied to.
+    $this->actingAs($owner)->putJson("/api/backups/destinations/{$s3->id}", ['name' => 'Cloud', 'type' => 's3', 'keep' => 5, 'is_active' => false,
+        'config' => ['endpoint' => 'https://s3.example.test', 'region' => 'x', 'bucket' => 'b', 'key' => 'AKID', 'secret' => '']])->assertOk();
+    expect($s3->fresh()->config['secret'])->toBe('very-secret-key')->and($backups->run('Test')->copies)->toHaveCount(1);
+
+    $this->actingAs($owner)->deleteJson("/api/backups/destinations/{$id}")->assertOk();
+    expect(BackupDestination::query()->count())->toBe(1)
+        ->and(DB::table('audit_events')->where('action', 'like', 'backup_destination.%')->pluck('action')->sort()->values()->all())->toBe(['backup_destination.added', 'backup_destination.changed', 'backup_destination.removed'])
+        ->and(DB::table('audit_events')->where('action', 'like', 'backup_destination.%')->pluck('changes')->implode(' '))->not->toContain('very-secret-key')->not->toContain($usb);
 });

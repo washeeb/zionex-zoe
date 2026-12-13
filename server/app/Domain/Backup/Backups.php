@@ -20,14 +20,15 @@ use ZionEX\Platform\Backup\PgTools;
  * A backup holds the database, the server's .env (its keys read encrypted data and check the audit trail after a
  * restore) and the files in storage/app (podcast audio, recordings, photos, logos), sealed with the backup passphrase.
  * One is made every night; the newest few stay on the server; each week the newest is checked by restoring it into a
- * scratch database. They work while the licence is view only, since they protect the church's data.
+ * scratch database. They work while the licence is view only, since they protect the church's data. Each backup is
+ * then copied to the places set up on the Backups page (BackupCopies: USB drive, cloud storage, another server).
  */
 final class Backups
 {
     /** Tables whose row counts each backup records and the restore drill compares. */
     public const COUNTED = ['churches', 'church_units', 'users', 'members', 'households', 'attendances', 'gifts', 'finance_entries', 'events', 'audit_events'];
 
-    public function __construct(private readonly AuditLog $audit) {}
+    public function __construct(private readonly AuditLog $audit, private readonly BackupCopies $copies) {}
 
     /** Make a backup now. $by says who or what asked, for the list. */
     public function run(string $by = 'Nightly backup', ?Actor $actor = null): BackupRun
@@ -48,9 +49,14 @@ final class Backups
                 'files_dir' => storage_path('app'), 'skip' => $this->skipped(), 'env_file' => app()->environmentFilePath(), 'counted' => self::COUNTED,
                 'manifest' => ['app' => config('zoe.name'), 'node' => config('zionex.node_id')],
             ]);
-            $run->forceFill(['status' => 'ok', 'size_bytes' => $made['size'], 'sha256' => $made['sha256'], 'finished_at' => now()])->save();
+            $run->forceFill(['size_bytes' => $made['size'], 'sha256' => $made['sha256']])->save();
+            // Then the copies away from the server; one that fails is shown on the run, the backup itself is made.
+            $copies = $this->copies->copy($this->localDir().DIRECTORY_SEPARATOR.$name, $name);
+            $failed = array_values(array_filter($copies, fn ($c) => ! $c['ok']));
+            $run->forceFill(['status' => 'ok', 'copies' => $copies, 'finished_at' => now(),
+                'error' => $failed ? Str::limit('Not copied to '.implode(', ', array_map(fn ($c) => "{$c['name']} ({$c['error']})", $failed)), 250) : null])->save();
             $this->pruneLocal();
-            $this->log($actor, 'backup.made', $run, ['file' => $name, 'size_bytes' => $made['size']]);
+            $this->log($actor, 'backup.made', $run, ['file' => $name, 'size_bytes' => $made['size'], 'copied_to' => count($copies) - count($failed), 'not_copied_to' => count($failed)]);
         } catch (Throwable $e) {
             $said = $e instanceof EngineException ? $e->getMessage() : 'The backup failed: '.Str::limit($e->getMessage(), 200);
             $run->forceFill(['status' => 'failed', 'error' => Str::limit($said, 250), 'finished_at' => now()])->save();
