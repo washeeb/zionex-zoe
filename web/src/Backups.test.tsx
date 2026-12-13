@@ -57,4 +57,36 @@ describe('backups', () => {
     expect(await screen.findByText('No backup passphrase yet')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Back up now' }) as HTMLButtonElement).disabled).toBe(true)
   })
+
+  it('lists the places copies go to, without their secrets, and adds one after its test', async () => {
+    window.history.replaceState({}, '', '/app/backups')
+    const types = [{ type: 'folder', label: 'Folder (USB drive, second disk, network share)', fields: [{ key: 'path', label: 'Folder path', secret: false }] },
+      { type: 's3', label: 'S3-compatible storage', fields: [{ key: 'bucket', label: 'Bucket', secret: false }, { key: 'secret', label: 'Secret access key', secret: true }] }]
+    const routes = base({ setup, types, destinations: [{ id: 'd1', name: 'Backblaze', type: 's3', keep: 14, is_active: true, config: { bucket: 'church', secret: '••••' },
+      last_ok_at: null, last_error: 'Storage answered 403: Access Denied' }],
+    runs: [{ id: 'r1', file_name: 'a.synbak', status: 'ok', started_by: 'Nightly backup', started_at: '2026-12-12T02:00:00Z', finished_at: null, size_bytes: 1000, error: 'Not copied to Backblaze',
+      verified_at: null, verify_result: null, verify_ok: null, on_server: true, copies: [{ id: 'd1', name: 'Backblaze', ok: false, error: 'Access Denied' }] }] })
+    routes['POST /api/backups/destinations'] = [201, { id: 'd2' }]
+    const sent: { method: string; path: string; body?: string }[] = []
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init: RequestInit) => {
+      const method = init?.method ?? 'GET'
+      sent.push({ method, path, body: init?.body as string | undefined })
+      const [status, body] = routes[`${method} ${path}`] ?? [404, { message: 'Not found' }]
+      return new Response(JSON.stringify(body), { status })
+    }))
+    render(<App />)
+    expect(await screen.findByText('Backblaze')).toBeTruthy()
+    expect(screen.getByText('Copied to 0 of 1 place')).toBeTruthy()
+    expect(screen.getByText(/Access Denied/, { selector: 'td' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect((await screen.findByLabelText(/Secret access key/) as HTMLInputElement).value).toBe('')
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add a place' }))
+    fireEvent.change(await screen.findByLabelText(/^Name/), { target: { value: 'USB drive' } })
+    fireEvent.change(screen.getByLabelText(/Folder path/), { target: { value: 'E:\\Backups' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Test and save' }))
+    await waitFor(() => expect(sent.some((s) => s.method === 'POST' && s.path === '/api/backups/destinations')).toBe(true))
+    const body = JSON.parse(sent.find((s) => s.method === 'POST' && s.path === '/api/backups/destinations')!.body!)
+    expect(body).toEqual({ name: 'USB drive', type: 'folder', keep: 14, is_active: true, config: { path: 'E:\\Backups' } })
+  })
 })

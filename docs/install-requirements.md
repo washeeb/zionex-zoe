@@ -31,7 +31,9 @@ this list and nothing is lost on the way. Each line says what to set and why.
 - **Disk:** each backup is about the size of the database plus the files in `storage/app` (podcast audio and
   recordings are most of it). The newest `BACKUP_KEEP_LOCAL` (7) stay in `storage/app/backups`; allow 8 times one.
 - **Keep a copy away from the building.** Staff with "Make, check and download backups" (owner, super admin, IT
-  administrator) download one from Church › Backups; it stays encrypted. Off-site copies made by Zoe itself come later.
+  administrator) download one from Church › Backups; it stays encrypted. Zoe also copies each backup to the places set up there
+  (a folder or USB drive, S3-compatible storage, Google Drive, another server by SFTP; free): the server needs to
+  reach them (outbound https, or SFTP port 22), and a USB drive must be plugged in at `BACKUP_TIME`.
 - **Restoring** is done on the server: `php artisan zoe:restore <file>` puts Zoe in maintenance mode, replaces the
   database and the files, and writes the backup's `.env` as `.env.from-backup` to compare keys.
 

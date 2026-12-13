@@ -167,7 +167,7 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     - 12b-1 (built 2026-12-12, owner: a full backup feature, free): the backup engine moved from the Suite to the
       platform (0.7.0); Zoe makes one every night (encrypted, newest 7 kept), checks the newest each week with a
       restore drill, has a Backups page (Back up now, Check the newest, Download) for `backups.manage` (owner, super
-      admin, IT administrator), `zoe:backup`, `zoe:restore`, `zoe:backup:key`, `zoe:audit-key`. Off-site copies later.
+      admin, IT administrator), `zoe:backup`, `zoe:restore`, `zoe:backup:key`, `zoe:audit-key`. Off-site copies: 12d.
       Next 12b-2: Ubuntu script and Docker; 12b-3: Windows installer and offline pack.
     - 12b-2 (built 2026-12-12): `installer/ubuntu/install.sh` (PHP 8.4, PostgreSQL 17, Caddy with https; a backup
       before every update; shared server with `--instance`) and `installer/docker` (Zoe, PostgreSQL, Caddy for https
@@ -180,9 +180,13 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
     - 12c (built 2026-12-12): the installation guide, `docs/manual/*.md` (15 chapters, lay-person wording with the
       reason for each step), built into `docs/manual/ZionEX-Zoe-Installation-Guide.pdf` by `npm run manual` (web
       folder; the PDF is not in git). Part 12 done.
+    - 12d (built 2026-12-13, owner: free): off-site copies. The Suite's backup destinations moved to the platform
+      (0.8.0); each backup is copied to the places on Church → Backups (folder or USB drive, S3-compatible storage,
+      Google Drive, SFTP), each keeping its newest N, tested before saving, settings encrypted, secrets never sent back.
 
 ## Still to settle
 
-- **SMS and WhatsApp costs:** whether message credit is sold in bundles or the church uses its own provider account.
 - **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Zoe".
-- **Zoe's colours** (it is not a Suite edition, so it needs its own).
+
+Settled 2026-12-13 (owner): off-site backup copies are **free** (12d); SMS and WhatsApp are paid **both ways**, the
+church's own provider account or SyncLytics credit bundles; Zoe's colour is **deep teal**.

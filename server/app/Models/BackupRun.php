@@ -16,6 +16,6 @@ class BackupRun extends Model
 
     protected function casts(): array
     {
-        return ['started_at' => 'datetime', 'finished_at' => 'datetime', 'verified_at' => 'datetime', 'verify_ok' => 'boolean', 'size_bytes' => 'integer'];
+        return ['started_at' => 'datetime', 'finished_at' => 'datetime', 'verified_at' => 'datetime', 'verify_ok' => 'boolean', 'size_bytes' => 'integer', 'copies' => 'array'];
     }
 }
