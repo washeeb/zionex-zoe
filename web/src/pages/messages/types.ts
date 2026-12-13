@@ -1,5 +1,9 @@
 /** Messages to members (part 6a). */
-export type Channel = 'sms' | 'email'
+export type Channel = 'sms' | 'whatsapp' | 'email'
+/** The channels' names in sentences and lists. */
+export const CHANNEL_NAME: Record<Channel, string> = { sms: 'SMS', whatsapp: 'WhatsApp', email: 'E-mail' }
+/** SMS and WhatsApp go to a phone number. */
+export const toPhone = (c: Channel) => c !== 'email'
 export type MessageStatus = 'scheduled' | 'sending' | 'sent' | 'failed' | 'cancelled'
 export type MessageRow = {
   id: string; channel: Channel; subject: string | null; preview: string; audience: string; status: MessageStatus; send_at: string; by: string | null
@@ -19,6 +23,6 @@ export type Named = { id: string; name: string }
 export type ComposeOptions = {
   places: (Named & { level: string })[]; groups: (Named & { unit: string | null })[]; departments: Named[]; stages: Named[]; templates: Template[]
   placeholders: Record<string, string>; sms: { ready: boolean; provider: string | null; sender: string | null; max: number }
-  email: { ready: boolean; max: number }; skipped: Record<string, string>; can_set_up: boolean
+  whatsapp: { ready: boolean; max: number }; email: { ready: boolean; max: number }; skipped: Record<string, string>; can_set_up: boolean
 }
 export type Preview = { total: number; will_get: number; skipped: Record<string, number>; parts: number; sample: string[]; measure: { parts: number; plain: boolean; length: number } }

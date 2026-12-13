@@ -16,6 +16,7 @@ use App\Http\Controllers\SignInController;
 use App\Http\Controllers\StopLinkController;
 use App\Http\Controllers\TwoStepSetupController;
 use App\Http\Controllers\WatchController;
+use App\Http\Controllers\WhatsAppHookController;
 use App\Http\Middleware\EnsureTwoStep;
 use App\Http\Middleware\MemberAppOpen;
 use App\Http\Middleware\SignOutWhenIdle;
@@ -52,6 +53,9 @@ Route::post('give', [PayController::class, 'give'])->middleware('throttle:10,1')
 Route::get('give/done', [PayController::class, 'done'])->middleware('throttle:30,1');
 Route::get('pay/event/{registration}', [PayController::class, 'eventForm'])->whereUuid('registration')->middleware(['signed', 'throttle:30,1'])->name('pay.event');
 Route::post('pay/event/{registration}', [PayController::class, 'payEvent'])->whereUuid('registration')->middleware(['signed', 'throttle:10,1']);
+// WhatsApp's reports (delivery, STOP replies), signed with the church's app secret.
+Route::get('hooks/whatsapp', [WhatsAppHookController::class, 'verify'])->middleware('throttle:30,1');
+Route::post('hooks/whatsapp', [WhatsAppHookController::class, 'report'])->middleware('throttle:600,1')->withoutMiddleware(PreventRequestForgery::class);
 Route::post('payments/notice/{provider}', [PayController::class, 'notice'])->whereIn('provider', ['hubtel', 'paystack', 'flutterwave', 'custom'])
     ->middleware('throttle:120,1')->withoutMiddleware(PreventRequestForgery::class);
 
@@ -416,6 +420,8 @@ Route::prefix('api')->group(function () {
             Route::put('message-settings', [Api\MessageController::class, 'saveSettings']);
             Route::post('message-settings/test', [Api\MessageController::class, 'testSms'])->middleware('throttle:5,1');
             Route::get('message-settings/balance', [Api\MessageController::class, 'balance'])->middleware('throttle:10,1');
+            Route::put('message-settings/whatsapp', [Api\MessageController::class, 'saveWhatsApp']);
+            Route::post('message-settings/whatsapp/test', [Api\MessageController::class, 'testWhatsApp'])->middleware('throttle:5,1');
             Route::get('message-templates', [Api\MessageController::class, 'templates']);
             Route::post('message-templates', [Api\MessageController::class, 'saveTemplate']);
             Route::patch('message-templates/{id}', [Api\MessageController::class, 'saveTemplate'])->whereUuid('id');

@@ -10,6 +10,31 @@ account details and the **sender ID** the provider approved, and send a test.
 **Why:** reminders, receipts by SMS and member app sign-in codes go out through the church's own provider account,
 paid to that provider.
 
+### WhatsApp (free in Zoe)
+
+Messages and reminders can also go by WhatsApp, through the church's own **WhatsApp Business account** (Meta's
+WhatsApp Cloud API). Zoe charges nothing for this; Meta bills the church for each conversation the church starts.
+
+1. In Meta's **WhatsApp Manager**, add the church's number and verify the business.
+   **Why:** Meta only lets a checked business send messages that members did not ask for first.
+2. Create one **message template** (category *Utility* or *Marketing*) whose text is just `{{1}}`, for example
+   named `zoe_message`, and wait for Meta to approve it.
+   **Why:** WhatsApp only lets a business start a conversation with an approved template; Zoe puts each message
+   into its one blank, so one template carries every message.
+3. In Meta's app, make a **system user** with a permanent access token for WhatsApp, and note the **phone number ID**
+   (WhatsApp → API Setup) and the **app secret** (App settings → Basic).
+   **Why:** a permanent token keeps working; the everyday token from the set-up page stops after a day.
+4. In Zoe, **Messages → Message settings & reminders → WhatsApp**: enter the phone number ID, the token, the
+   template name and language, and the app secret, then **Save WhatsApp** and **Send a test**.
+5. Copy the **webhook address** and **verify token** Zoe then shows into Meta's app (WhatsApp → Configuration →
+   Webhook) and subscribe to **messages**.
+   **Why:** that is how WhatsApp tells Zoe a message was delivered or failed, and that someone replied **STOP**
+   (Zoe then puts the number on the stop list). It only works when the server has a web address with https
+   (Chapter 6); without it messages still go but show as "sent", never "delivered".
+
+New lines in a message are sent as " · ", because WhatsApp does not allow them in a template's blank. Receipts
+and member app sign-in codes still go by SMS or e-mail.
+
 ## 12.2 Online giving (giving extra)
 
 **Giving → Online payment settings**: the provider (Paystack, Hubtel or Flutterwave) and its keys. Members then give

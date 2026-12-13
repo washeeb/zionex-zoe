@@ -3,6 +3,7 @@
 namespace App\Domain\Messages;
 
 use App\Domain\Messages\Gateways\Gateways;
+use App\Domain\Messages\Gateways\WhatsApp;
 use App\Http\Controllers\Api\MemberController;
 use App\Models\Church;
 use App\Models\ChurchGroup;
@@ -119,6 +120,105 @@ final class Messaging
         }
 
         return MessageSetting::PROVIDERS[$s->sms_provider].' took the message'.($result['ref'] ? " (reference {$result['ref']})" : '').'. It should arrive in a minute.';
+    }
+
+    /**
+     * The church's WhatsApp Business account. $d: phone_number_id, token, template, language, app_secret (a blank
+     * secret keeps the saved one); off: true switches WhatsApp off. A verify token for Meta's webhook set-up is made once.
+     *
+     * @param  array<string, mixed>  $d
+     */
+    public function saveWhatsApp(User $by, array $d): MessageSetting
+    {
+        $this->mustRun($by);
+        $s = $this->settings($by->church_id);
+        $old = (array) $s->whatsapp;
+        $w = [];
+        foreach (MessageSetting::WHATSAPP_KEYS as $key => [, $secret]) {
+            $value = trim((string) ($d[$key] ?? ''));
+            $w[$key] = $secret && $value === '' ? ($old[$key] ?? '') : $value;
+        }
+        if (! empty($d['off'])) {
+            $s->whatsapp = null;
+
+            return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'message_settings.changed'));
+        }
+        if (! preg_match('/^\d{6,20}$/', $w['phone_number_id'])) {
+            throw new MessagingException('The phone number ID is the long number shown in Meta\'s WhatsApp Manager (API Setup), not the phone number.');
+        }
+        if ($w['token'] === '') {
+            throw new MessagingException('Enter the access token from your WhatsApp Business account.');
+        }
+        if (! preg_match('/^[a-z0-9_]{1,512}$/', $w['template'])) {
+            throw new MessagingException('The template name is as Meta shows it: small letters, digits and _ (for example zoe_message).');
+        }
+        $w['language'] = $w['language'] ?: 'en';
+        if (! preg_match('/^[a-z]{2,3}(_[A-Z]{2})?$/', $w['language'])) {
+            throw new MessagingException('The template language is a code such as en or en_US, as in WhatsApp Manager.');
+        }
+        $w['verify_token'] = $old['verify_token'] ?? Str::random(32);
+        $s->whatsapp = $w;
+
+        return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'message_settings.changed'));
+    }
+
+    /** Sends one WhatsApp message to check the settings. */
+    public function testWhatsApp(User $by, string $number): string
+    {
+        $this->mustRun($by);
+        $s = $this->settings($by->church_id);
+        $to = Phone::normalise($number, $s->country_code);
+        if ($to === null) {
+            throw new MessagingException('That is not a phone number.');
+        }
+        $church = Church::query()->findOrFail($by->church_id);
+        $result = $this->gateways->whatsapp($s)->send('', [['to' => $to, 'text' => "Test from {$church->name}: WhatsApp messages are set up."]])[0];
+        $this->recorder->transaction(fn () => $this->recorder->audit->recordRef($by->actor(), 'message_settings.tested', 'message_setting', $s->id ?? $by->church_id,
+            ['channel' => [null, 'whatsapp'], 'result' => [null, $result['ok'] ? 'sent' : 'refused']]));
+        if (! $result['ok']) {
+            throw new MessagingException($result['error'] ?? 'WhatsApp did not take the message.');
+        }
+
+        return 'WhatsApp took the message. It should arrive in a minute (the number must have WhatsApp).';
+    }
+
+    /**
+     * A report from WhatsApp (Meta's webhook): what became of messages (sent, delivered, read, failed) and replies.
+     * A reply "STOP" (or "UNSUBSCRIBE", "STOP ALL") puts the number on the church's WhatsApp stop list.
+     * The caller has checked the signature against the church's app secret.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function whatsappReport(MessageSetting $s, array $payload): void
+    {
+        foreach ((array) ($payload['entry'] ?? []) as $entry) {
+            foreach ((array) ($entry['changes'] ?? []) as $change) {
+                $v = (array) ($change['value'] ?? []);
+                if ((string) ($v['metadata']['phone_number_id'] ?? '') !== (string) ($s->whatsapp['phone_number_id'] ?? '')) {
+                    continue; // another number on the same Meta app
+                }
+                foreach ((array) ($v['statuses'] ?? []) as $st) {
+                    $r = MessageRecipient::query()->where('church_id', $s->church_id)->where('provider_ref', (string) ($st['id'] ?? ''))->where('status', 'sent')->first();
+                    $state = match ((string) ($st['status'] ?? '')) {
+                        'delivered', 'read' => 'delivered', 'failed' => 'failed', default => null
+                    };
+                    if ($r && $state) {
+                        $why = $state === 'failed' ? 'WhatsApp: '.mb_substr((string) ($st['errors'][0]['error_data']['details'] ?? $st['errors'][0]['title'] ?? 'not delivered'), 0, 200) : null;
+                        $r->fill(['status' => $state, 'error' => $why, 'done_at' => now(), 'checked_at' => now()])->save();
+                    }
+                }
+                foreach ((array) ($v['messages'] ?? []) as $in) {
+                    $text = strtoupper(trim((string) ($in['text']['body'] ?? $in['button']['text'] ?? '')));
+                    $from = preg_replace('/\D/', '', (string) ($in['from'] ?? ''));
+                    if (in_array($text, ['STOP', 'STOP ALL', 'UNSUBSCRIBE', 'CANCEL', 'END', 'QUIT'], true) && $from !== ''
+                        && ! MessageOptOut::query()->where('church_id', $s->church_id)->where('channel', 'whatsapp')->where('address', $from)->exists()) {
+                        $actor = Actor::system($s->church_id, 'WhatsApp reply', 'web');
+                        $this->recorder->transaction(fn () => $this->recorder->save($actor, new MessageOptOut(['church_id' => $s->church_id, 'channel' => 'whatsapp',
+                            'address' => $from, 'member_id' => $this->memberWith($s->church_id, 'whatsapp', $from)?->id, 'how' => 'reply']), 'message_opt_out.added'));
+                    }
+                }
+            }
+        }
     }
 
     public function balance(User $by): ?string
@@ -254,7 +354,7 @@ final class Messaging
         $seen = [];
         $out = [];
         foreach ($members->sortBy(fn (Member $m) => mb_strtolower($m->last_name.' '.$m->first_name.' '.$m->number)) as $m) {
-            $address = $channel === 'sms' ? Phone::normalise($m->phone, $s->country_code) : self::email($m->email);
+            $address = in_array($channel, Message::PHONE, true) ? Phone::normalise($m->phone, $s->country_code) : self::email($m->email);
             $said = $consent[$m->id] ?? null;
             $skip = match (true) {
                 $address === null => 'no_address',
@@ -305,7 +405,7 @@ final class Messaging
         $this->mustSendFrom($me, $from);
         $channel = (string) ($d['channel'] ?? '');
         if (! isset(Message::CHANNELS[$channel])) {
-            throw new MessagingException('Choose SMS or e-mail.');
+            throw new MessagingException('Choose SMS, WhatsApp or e-mail.');
         }
         $body = trim((string) ($d['body'] ?? ''));
         $subject = trim((string) ($d['subject'] ?? '')) ?: null;
@@ -315,12 +415,18 @@ final class Messaging
         if ($channel === 'sms' && mb_strlen($body) > self::SMS_MAX) {
             throw new MessagingException('An SMS is at most '.self::SMS_MAX.' characters (about four texts).');
         }
+        if ($channel === 'whatsapp' && mb_strlen($body) > WhatsApp::MAX) {
+            throw new MessagingException('A WhatsApp message is at most '.WhatsApp::MAX.' characters.');
+        }
         if ($channel === 'email' && (mb_strlen($body) > self::EMAIL_MAX || $subject === null || mb_strlen($subject) > 150)) {
             throw new MessagingException('An e-mail needs a subject (up to 150 characters) and at most '.self::EMAIL_MAX.' characters.');
         }
         $settings = $this->settings($me->church_id);
         if ($channel === 'sms' && ! $settings->smsReady()) {
             throw new MessagingException('Set up an SMS provider first (Messages → Message settings).');
+        }
+        if ($channel === 'whatsapp' && ! $settings->whatsappReady()) {
+            throw new MessagingException('Set up WhatsApp first (Messages → Message settings).');
         }
         $sendAt = filled($d['send_at'] ?? null) ? CarbonImmutable::parse($d['send_at']) : CarbonImmutable::now();
         if ($sendAt->lt(now()->subMinutes(5)) || $sendAt->gt(now()->addDays(90))) {
@@ -335,7 +441,7 @@ final class Messaging
         return $this->recorder->transaction(fn () => $this->recorder->save($me->actor(), new Message([
             'church_id' => $me->church_id, 'unit_id' => $from->id, 'channel' => $channel, 'subject' => $channel === 'email' ? $subject : null, 'body' => $body,
             'audience' => $audience, 'audience_label' => $this->describe($me, $from, $audience), 'send_at' => $sendAt,
-            'provider' => $channel === 'sms' ? $settings->sms_provider : null, 'created_by' => $me->id,
+            'provider' => self::provider($channel, $settings), 'created_by' => $me->id,
         ]), $sendAt->gt(now()) ? 'message.scheduled' : 'message.written'));
     }
 
@@ -366,7 +472,7 @@ final class Messaging
             throw new MessagingException('Only a message that stopped can be sent again.');
         }
         $settings = $this->settings($m->church_id);
-        $m->fill(['status' => 'scheduled', 'send_at' => now(), 'error' => null, 'provider' => $m->channel === 'sms' ? $settings->sms_provider : null]);
+        $m->fill(['status' => 'scheduled', 'send_at' => now(), 'error' => null, 'provider' => self::provider($m->channel, $settings)]);
 
         return $this->recorder->transaction(fn () => $this->recorder->save($me->actor(), $m, 'message.retried'));
     }
@@ -374,7 +480,15 @@ final class Messaging
     /** An address as Zoe keeps it (a phone number in full international form, an e-mail address in lower case), or null. */
     public function address(string $churchId, string $channel, ?string $raw): ?string
     {
-        return $channel === 'sms' ? Phone::normalise($raw, $this->settings($churchId)->country_code) : self::email($raw);
+        return in_array($channel, Message::PHONE, true) ? Phone::normalise($raw, $this->settings($churchId)->country_code) : self::email($raw);
+    }
+
+    /** What a message records as its provider: the SMS provider, "whatsapp", or nothing for e-mail. */
+    public static function provider(string $channel, MessageSetting $s): ?string
+    {
+        return match ($channel) {
+            'sms' => $s->sms_provider, 'whatsapp' => 'whatsapp', default => null
+        };
     }
 
     /**
@@ -421,7 +535,7 @@ final class Messaging
             if (! $m->recipients()->exists()) {
                 $this->resolve($m);
             }
-            $m->channel === 'sms' ? $this->sendSms($m) : $this->sendEmails($m);
+            in_array($m->channel, Message::PHONE, true) ? $this->sendToPhones($m) : $this->sendEmails($m);
             $m->fill(['status' => 'sent', 'finished_at' => now(), 'error' => null]);
             $this->recorder->transaction(fn () => $this->recorder->save($actor, $m, 'message.sent'));
         } catch (MessagingException $e) {
@@ -457,16 +571,17 @@ final class Messaging
         });
     }
 
-    private function sendSms(Message $m): void
+    /** SMS through the church's provider, or WhatsApp through its WhatsApp Business account. */
+    private function sendToPhones(Message $m): void
     {
         $settings = $this->settings($m->church_id);
-        if ($settings->sms_provider !== $m->provider) {
+        if ($m->channel === 'sms' && $settings->sms_provider !== $m->provider) {
             throw new MessagingException('The SMS provider was changed after this message was written. Send it again to use the new one.');
         }
-        $gateway = $this->gateways->for($settings);
+        $gateway = $m->channel === 'whatsapp' ? $this->gateways->whatsapp($settings) : $this->gateways->for($settings);
         $church = Church::query()->findOrFail($m->church_id);
         while (($chunk = $m->recipients()->where('status', 'queued')->with('member.unit')->orderBy('id')->limit(100)->get())->isNotEmpty()) {
-            $results = $gateway->send($settings->sms_sender, $chunk->map(fn (MessageRecipient $r) => ['to' => $r->address, 'text' => self::render($m->body, $r->member, $church)])->all());
+            $results = $gateway->send((string) $settings->sms_sender, $chunk->map(fn (MessageRecipient $r) => ['to' => $r->address, 'text' => self::render($m->body, $r->member, $church)])->all());
             DB::transaction(function () use ($chunk, $results, $m) {
                 foreach ($chunk->values() as $i => $r) {
                     $res = $results[$i] ?? ['ok' => false, 'ref' => null, 'error' => 'No answer from the provider.'];
@@ -553,14 +668,14 @@ final class Messaging
             throw new MessagingException('You may not do that.');
         }
         if (! isset(Message::CHANNELS[$channel])) {
-            throw new MessagingException('Choose SMS or e-mail.');
+            throw new MessagingException('Choose SMS, WhatsApp or e-mail.');
         }
-        $clean = $channel === 'sms' ? Phone::normalise($address, $this->settings($by->church_id)->country_code) : self::email($address);
+        $clean = in_array($channel, Message::PHONE, true) ? Phone::normalise($address, $this->settings($by->church_id)->country_code) : self::email($address);
         if ($clean === null) {
-            throw new MessagingException($channel === 'sms' ? 'That is not a phone number.' : 'That is not an e-mail address.');
+            throw new MessagingException(in_array($channel, Message::PHONE, true) ? 'That is not a phone number.' : 'That is not an e-mail address.');
         }
         if (MessageOptOut::query()->where('church_id', $by->church_id)->where('channel', $channel)->where('address', $clean)->exists()) {
-            throw new MessagingException('That '.($channel === 'sms' ? 'number' : 'address').' is already on the stop list.');
+            throw new MessagingException('That '.(in_array($channel, Message::PHONE, true) ? 'number' : 'address').' is already on the stop list.');
         }
 
         return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), new MessageOptOut(['church_id' => $by->church_id, 'channel' => $channel,
@@ -607,9 +722,11 @@ final class Messaging
             throw new MessagingException('Give the wording a name (up to 100 characters).');
         }
         if (! isset(Message::CHANNELS[$channel])) {
-            throw new MessagingException('Choose SMS or e-mail.');
+            throw new MessagingException('Choose SMS, WhatsApp or e-mail.');
         }
-        if ($body === '' || mb_strlen($body) > ($channel === 'sms' ? self::SMS_MAX : self::EMAIL_MAX)) {
+        if ($body === '' || mb_strlen($body) > match ($channel) {
+            'sms' => self::SMS_MAX, 'whatsapp' => WhatsApp::MAX, default => self::EMAIL_MAX
+        }) {
             throw new MessagingException('Write the wording (an SMS is at most '.self::SMS_MAX.' characters).');
         }
         if (MessageTemplate::query()->where('church_id', $by->church_id)->whereRaw('lower(name) = ?', [mb_strtolower($name)])
@@ -707,7 +824,7 @@ final class Messaging
     {
         $found = Member::query()->where('church_id', $churchId)->where('status', '!=', 'erased')
             ->when($channel === 'email', fn ($q) => $q->whereRaw('lower(email) = ?', [$address]))
-            ->when($channel === 'sms', fn ($q) => $q->whereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?", ['%'.substr($address, -9)]))
+            ->when(in_array($channel, Message::PHONE, true), fn ($q) => $q->whereRaw("regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g') like ?", ['%'.substr($address, -9)]))
             ->limit(2)->get();
 
         return $found->count() === 1 ? $found->first() : null;

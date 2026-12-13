@@ -33,5 +33,6 @@
 - **The server may reach SyncLytics over https** for the daily licence check-in (Chapter 7).
 - **An e-mail account for Zoe to send from** (sign-in codes, member app links, receipts): an SMTP address, user and
   password from your e-mail provider.
-- **Optional: an SMS provider account** (Hubtel, Arkesel, mNotify or Twilio) for text messages.
+- **Optional: an SMS provider account** (Hubtel, Arkesel, mNotify or Twilio) for text messages, and/or a **WhatsApp
+  Business account** (Meta) for WhatsApp messages (Chapter 12.1).
 - **Somewhere to keep backup copies away from the building**: a USB disk kept at home, or cloud storage (Chapter 10).

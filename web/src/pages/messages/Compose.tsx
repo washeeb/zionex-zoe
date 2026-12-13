@@ -5,18 +5,19 @@ import { useEffect, useMemo, useState } from 'react'
 import { get, post } from '../../api'
 import { ErrorBar, Loading, PageHeader, useUi } from '../../components/ui'
 import { go, useQuery } from '../../router'
-import type { Channel, ComposeOptions, Named, Preview } from './types'
+import { toPhone, type Channel, type ComposeOptions, type Named, type Preview } from './types'
 
 type Person = { id: string; name: string; number: string; unit: string | null; phone: boolean; email: boolean }
 
 /** For a datetime-local box: the local day and time, without seconds or zone. */
 const local = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16)
 
-/** Write an SMS or e-mail to members: who it is for, the words, and when it goes. */
+/** Write an SMS, a WhatsApp message or an e-mail to members: who it is for, the words, and when it goes. */
 export function ComposePage() {
   const ui = useUi()
   const query = useQuery()
-  const channel: Channel = query.get('channel') === 'email' ? 'email' : 'sms'
+  const asked = query.get('channel')
+  const channel: Channel = asked === 'email' || asked === 'whatsapp' ? asked : 'sms'
   const [o, setO] = useState<ComposeOptions | null>(null)
   const [error, setError] = useState<unknown>(null)
   const [unit, setUnit] = useState('')
@@ -43,7 +44,7 @@ export function ComposePage() {
   const notice = query.get('notice')
   useEffect(() => {
     if (!notice) return
-    void get<{ title: string; body: string }>(`/api/announcements/${notice}`).then((n) => { setSubject(n.title); setBody(channel === 'sms' ? `${n.title}: ${n.body}` : n.body) })
+    void get<{ title: string; body: string }>(`/api/announcements/${notice}`).then((n) => { setSubject(n.title); setBody(toPhone(channel) ? `${n.title}: ${n.body}` : n.body) })
   }, [notice, channel])
   const audience = useMemo(() => ({ places, groups, departments, stages, members: people.map((p) => p.id), ...(gender ? { gender } : {}),
     ...(ageMin ? { age_min: Number(ageMin) } : {}), ...(ageMax ? { age_max: Number(ageMax) } : {}), ...(absent ? { absent_weeks: Number(absent) } : {}) }),
@@ -59,8 +60,8 @@ export function ComposePage() {
   if (error) return <div className={ui.page}><ErrorBar error={error} /></div>
   if (!o) return <Loading />
   const templates = o.templates.filter((t) => t.channel === channel)
-  const notReady = channel === 'sms' ? !o.sms.ready : !o.email.ready
-  const max = channel === 'sms' ? o.sms.max : o.email.max
+  const notReady = !o[channel].ready
+  const max = o[channel].max
   const provider = o.sms.provider ?? 'the church\'s SMS provider'
   const smsIntro = o.sms.sender ? `Sent through ${provider}, from "${o.sms.sender}".` : `Sent through ${provider}.`
   const send = async () => {
@@ -77,12 +78,16 @@ export function ComposePage() {
 
   return (
     <div className={ui.page}>
-      <PageHeader title={channel === 'sms' ? 'New SMS' : 'New e-mail'}
-        intro={channel === 'sms' ? smsIntro : 'Sent from the church\'s e-mail address, with a link to stop e-mails at the foot.'}
-        actions={<Button onClick={() => go(channel === 'sms' ? '/messages/new?channel=email' : '/messages/new?channel=sms')}>{channel === 'sms' ? 'Write an e-mail instead' : 'Write an SMS instead'}</Button>} />
+      <PageHeader title={{ sms: 'New SMS', whatsapp: 'New WhatsApp message', email: 'New e-mail' }[channel]}
+        intro={{ sms: smsIntro, whatsapp: 'Sent from the church\'s WhatsApp Business number with its approved template. Meta charges the church for each conversation.',
+          email: 'Sent from the church\'s e-mail address, with a link to stop e-mails at the foot.' }[channel]}
+        actions={<>{(['sms', 'whatsapp', 'email'] as const).filter((c) => c !== channel && (c !== 'whatsapp' || o.whatsapp.ready)).map((c) => (
+          <Button key={c} onClick={() => go(`/messages/new?channel=${c}`)}>{c === 'email' ? 'Write an e-mail instead' : `Write ${c === 'sms' ? 'an SMS' : 'a WhatsApp message'} instead`}</Button>))}</>} />
       {notReady && (
         <MessageBar intent="warning"><MessageBarBody>
-          {channel === 'sms'
+          {channel === 'whatsapp'
+            ? <>WhatsApp is not set up yet. {o.can_set_up ? <a href="/app/message-settings" onClick={(e) => { e.preventDefault(); go('/message-settings') }}>Connect the church's WhatsApp Business account</a> : 'Ask whoever keeps the church\'s details to connect WhatsApp.'}</>
+            : channel === 'sms'
             ? <>SMS is not set up yet. {o.can_set_up ? <a href="/app/message-settings" onClick={(e) => { e.preventDefault(); go('/message-settings') }}>Choose the SMS provider</a> : 'Ask whoever keeps the church\'s details to choose the SMS provider.'}</>
             : 'E-mail is not set up on this server: e-mails are only written to its log. Whoever runs the server fills in the mail settings.'}
         </MessageBarBody></MessageBar>
@@ -135,8 +140,8 @@ export function ComposePage() {
           )}
           {channel === 'email' && <Field label="Subject" required><Input value={subject} onChange={(_, d) => setSubject(d.value)} maxLength={150} /></Field>}
           <Field label="Message" required
-            hint={channel === 'sms' && preview ? `${body.length} of ${max} characters · ${preview.measure.parts} SMS each${preview.measure.plain ? '' : ' (special letters make each SMS shorter)'}` : undefined}>
-            <Textarea value={body} onChange={(_, d) => setBody(d.value)} rows={channel === 'sms' ? 5 : 12} maxLength={max} resize="vertical" />
+            hint={channel === 'whatsapp' ? `${body.length} of ${max} characters · new lines are sent as " · "` : channel === 'sms' && preview ? `${body.length} of ${max} characters · ${preview.measure.parts} SMS each${preview.measure.plain ? '' : ' (special letters make each SMS shorter)'}` : undefined}>
+            <Textarea value={body} onChange={(_, d) => setBody(d.value)} rows={toPhone(channel) ? 5 : 12} maxLength={max} resize="vertical" />
           </Field>
           <div className={ui.row}>
             <span className={ui.muted}>Put in for each person:</span>
@@ -166,7 +171,7 @@ export function ComposePage() {
           )}
           <ErrorBar error={error} />
           <div className={ui.row}>
-            <Button appearance="primary" disabledFocusable={busy || !body.trim() || notReady && channel === 'sms' || !preview?.will_get} onClick={() => void send()}>
+            <Button appearance="primary" disabledFocusable={busy || !body.trim() || notReady && toPhone(channel) || !preview?.will_get} onClick={() => void send()}>
               {busy ? 'Working…' : later ? 'Schedule it' : 'Send it'}
             </Button>
             <Button onClick={() => go('/messages')}>Cancel</Button>

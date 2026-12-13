@@ -34,6 +34,10 @@ this list and nothing is lost on the way. Each line says what to set and why.
   administrator) download one from Church › Backups; it stays encrypted. Zoe also copies each backup to the places set up there
   (a folder or USB drive, S3-compatible storage, Google Drive, another server by SFTP; free): the server needs to
   reach them (outbound https, or SFTP port 22), and a USB drive must be plugged in at `BACKUP_TIME`.
+- **WhatsApp (free; the church's own WhatsApp Business account):** the server calls `graph.facebook.com` over
+  outbound https. Delivery reports and STOP replies arrive at `https://<server>/hooks/whatsapp` (no sign-in, signed
+  with the app secret), so they need the server reachable from the internet with https; without it messages still
+  send and show as "sent".
 - **Restoring** is done on the server: `php artisan zoe:restore <file>` puts Zoe in maintenance mode, replaces the
   database and the files, and writes the backup's `.env` as `.env.from-backup` to compare keys.
 

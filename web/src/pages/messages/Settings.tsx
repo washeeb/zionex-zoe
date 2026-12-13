@@ -7,7 +7,11 @@ import { ErrorBar, Loading, PageHeader, useUi } from '../../components/ui'
 type Settings = {
   sms_provider: string | null; sms_sender: string | null; country_code: string; audience_rule: string; ready: boolean
   providers: Record<string, string>; keys: Record<string, Record<string, { label: string; saved: string | null }>>
-  audience_rules: Record<string, string>; email_ready: boolean; mail_from: string | null
+  audience_rules: Record<string, string>; email_ready: boolean; mail_from: string | null; whatsapp: WhatsAppRow
+}
+type WhatsAppRow = {
+  ready: boolean; reports: boolean; webhook_url: string; verify_token: string | null
+  fields: Record<string, { label: string; secret: boolean; value: string; saved: string | null }>
 }
 
 /** Where each provider keeps what this page asks for, and what to know about it. */
@@ -50,7 +54,7 @@ export function MessageSettingsPage() {
   }
   return (
     <div className={ui.page}>
-      <PageHeader title="Message settings" intro="The SMS provider the church pays for messages, who gets them, and the reminders sent by themselves. The keys are kept encrypted and never shown again." />
+      <PageHeader title="Message settings" intro="The SMS provider and WhatsApp account the church pays for messages, who gets them, and the reminders sent by themselves. The keys are kept encrypted and never shown again." />
       <Card title="SMS provider">
         <div className={ui.form}>
           <Field label="Provider">
@@ -87,13 +91,76 @@ export function MessageSettingsPage() {
       {saved && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
       <div className={ui.row}><Button appearance="primary" disabledFocusable={busy} onClick={() => void save()}>{busy ? 'Working…' : 'Save'}</Button></div>
       {s.ready && <Check provider={s.providers[s.sms_provider ?? ''] ?? 'The provider'} />}
-      <ReminderCards smsReady={s.ready} />
+      <WhatsAppCard w={s.whatsapp} onSaved={(x) => setS({ ...s, whatsapp: x.whatsapp })} />
+      <ReminderCards smsReady={s.ready} whatsappReady={s.whatsapp.ready} />
       <Card title="E-mail">
         <p style={{ margin: 0 }}>{s.email_ready
           ? `E-mails go out from ${s.mail_from ?? 'the server\'s address'}, with the church's name, and replies go to the church's e-mail address (Church details).`
           : 'E-mail is not set up on this server: e-mails are only written to its log. Whoever runs the server fills in the mail settings (MAIL_ in the server\'s .env file).'}</p>
       </Card>
     </div>
+  )
+}
+
+/** The church's own WhatsApp Business account (free in Zoe; Meta charges the church per conversation). */
+function WhatsAppCard({ w, onSaved }: { w: WhatsAppRow; onSaved: (s: Settings) => void }) {
+  const ui = useUi()
+  const plain = Object.fromEntries(Object.entries(w.fields).map(([k, f]) => [k, f.value]))
+  const [d, setD] = useState<Record<string, string>>(plain)
+  const [error, setError] = useState<unknown>(null)
+  const [note, setNote] = useState<string | null>(null)
+  const [number, setNumber] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (f: () => Promise<string>) => {
+    setBusy(true)
+    setError(null)
+    setNote(null)
+    try { setNote(await f()) } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  const save = (off = false) => run(async () => {
+    const x = await put<Settings>('/api/message-settings/whatsapp', off ? { off: true } : d)
+    onSaved(x)
+    setD(Object.fromEntries(Object.entries(x.whatsapp.fields).map(([k, f]) => [k, f.value])))
+    return off ? 'WhatsApp is switched off.' : 'Saved.'
+  })
+  return (
+    <Card title="WhatsApp">
+      <div className={ui.form}>
+        <p className={ui.muted} style={{ margin: 0 }}>
+          Through the church's own WhatsApp Business account (Meta's WhatsApp Cloud API). Zoe charges nothing for it; Meta bills the church for each
+          conversation it starts. Messages go out with one approved template whose text is just {'{{1}}'}: Zoe fills in the message.
+        </p>
+        {Object.entries(w.fields).map(([k, f]) => (
+          <Field key={k} label={f.label} required={k !== 'app_secret' && k !== 'language' && !f.saved}
+            hint={f.saved ? `Saved (${f.saved}). Leave empty to keep it.` : k === 'app_secret' ? 'Needed for delivery reports and STOP replies.' : undefined}>
+            <Input type={f.secret ? 'password' : 'text'} autoComplete="off" value={d[k] ?? ''} onChange={(_, x) => setD({ ...d, [k]: x.value })} />
+          </Field>
+        ))}
+        {w.ready && w.verify_token && (
+          <>
+            <p className={ui.muted} style={{ margin: 0 }}>
+              In Meta's app, under WhatsApp → Configuration → Webhook, enter this address and verify token, then subscribe to "messages".
+              Reports only arrive when this server is reachable from the internet over https.
+            </p>
+            <Field label="Webhook address"><Input readOnly value={w.webhook_url} /></Field>
+            <Field label="Verify token"><Input readOnly value={w.verify_token} /></Field>
+            {!w.reports && <MessageBar intent="warning"><MessageBarBody>Without the app secret, messages show as sent but never as delivered, and STOP replies are not seen.</MessageBarBody></MessageBar>}
+          </>
+        )}
+        <ErrorBar error={error} />
+        {note && <MessageBar intent="success"><MessageBarBody>{note}</MessageBarBody></MessageBar>}
+        <div className={ui.row}>
+          <Button appearance="primary" disabledFocusable={busy} onClick={() => void save()}>Save WhatsApp</Button>
+          {w.ready && <Button disabledFocusable={busy} onClick={() => void save(true)}>Switch WhatsApp off</Button>}
+        </div>
+        {w.ready && (
+          <div className={ui.row} style={{ alignItems: 'end' }}>
+            <Field label="Send a test WhatsApp message to"><Input type="tel" value={number} onChange={(_, x) => setNumber(x.value)} placeholder="024 000 0000" /></Field>
+            <Button disabled={!number.trim() || busy} onClick={() => void run(async () => (await post<{ result: string }>('/api/message-settings/whatsapp/test', { number })).result)}>Send a test</Button>
+          </div>
+        )}
+      </div>
+    </Card>
   )
 }
 
@@ -122,18 +189,18 @@ function Check({ provider }: { provider: string }) {
   )
 }
 
-type Reminder = { kind: string; name: string; about: string; is_on: boolean; channel: 'sms' | 'email'; days_before: number; send_time: string; body: string; last_run_on: string | null }
+type Reminder = { kind: string; name: string; about: string; is_on: boolean; channel: 'sms' | 'whatsapp' | 'email'; days_before: number; send_time: string; body: string; last_run_on: string | null }
 
 /** Rota, event and birthday reminders: each switched on by itself, written by the system each day at the set time. */
-function ReminderCards({ smsReady }: { smsReady: boolean }) {
+function ReminderCards({ smsReady, whatsappReady }: { smsReady: boolean; whatsappReady: boolean }) {
   const [data, setData] = useState<{ rows: Reminder[]; marks: Record<string, string[]> } | null>(null)
   const [tick, setTick] = useState(0)
   useEffect(() => { get<{ rows: Reminder[]; marks: Record<string, string[]> }>('/api/message-reminders').then(setData).catch(() => setData(null)) }, [tick])
   if (!data) return null
-  return <>{data.rows.map((r) => <ReminderCard key={`${r.kind}-${tick}`} r={r} marks={data.marks[r.kind] ?? []} smsReady={smsReady} onSaved={() => setTick((x) => x + 1)} />)}</>
+  return <>{data.rows.map((r) => <ReminderCard key={`${r.kind}-${tick}`} r={r} marks={data.marks[r.kind] ?? []} smsReady={smsReady} whatsappReady={whatsappReady} onSaved={() => setTick((x) => x + 1)} />)}</>
 }
 
-function ReminderCard({ r, marks, smsReady, onSaved }: { r: Reminder; marks: string[]; smsReady: boolean; onSaved: () => void }) {
+function ReminderCard({ r, marks, smsReady, whatsappReady, onSaved }: { r: Reminder; marks: string[]; smsReady: boolean; whatsappReady: boolean; onSaved: () => void }) {
   const ui = useUi()
   // Without an SMS provider, a reminder that is still off starts as an e-mail.
   const [d, setD] = useState(() => (!smsReady && !r.is_on && r.channel === 'sms' ? { ...r, channel: 'email' as const } : r))
@@ -156,8 +223,8 @@ function ReminderCard({ r, marks, smsReady, onSaved }: { r: Reminder; marks: str
         <Switch label={d.is_on ? 'On' : 'Off'} checked={d.is_on} onChange={(_, x) => setD({ ...d, is_on: x.checked })} />
         <div className={ui.row}>
           <Field label="By">
-            <Select value={d.channel} onChange={(_, x) => setD({ ...d, channel: x.value as 'sms' | 'email' })}>
-              <option value="sms" disabled={!smsReady}>SMS</option><option value="email">E-mail</option>
+            <Select value={d.channel} onChange={(_, x) => setD({ ...d, channel: x.value as Reminder['channel'] })}>
+              <option value="sms" disabled={!smsReady}>SMS</option><option value="whatsapp" disabled={!whatsappReady}>WhatsApp</option><option value="email">E-mail</option>
             </Select>
           </Field>
           {r.kind !== 'birthday' && (

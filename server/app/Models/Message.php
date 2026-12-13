@@ -12,7 +12,10 @@ class Message extends Model
 {
     use HasUuids;
 
-    public const CHANNELS = ['sms' => 'SMS', 'email' => 'E-mail'];
+    public const CHANNELS = ['sms' => 'SMS', 'whatsapp' => 'WhatsApp', 'email' => 'E-mail'];
+
+    /** Channels that go to a phone number. */
+    public const PHONE = ['sms', 'whatsapp'];
 
     public const STATUSES = ['scheduled' => 'Scheduled', 'sending' => 'Sending', 'sent' => 'Sent', 'failed' => 'Stopped', 'cancelled' => 'Cancelled'];
 
