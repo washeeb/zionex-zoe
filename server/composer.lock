@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f173653f5e0f31c0587d5304ae4a4920",
+    "content-hash": "53d2e3fba776a7b9a1cecf3d6636da04",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -8392,16 +8392,16 @@
         },
         {
             "name": "synclytics/zionex-platform",
-            "version": "dev-backup-destinations",
+            "version": "v0.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/washeeb/zionex-platform.git",
-                "reference": "9e3ed399cffe344b2b0903565084ab938900b921"
+                "reference": "e4669c4fdae2d00627a70653c8fdbdd91a93c396"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/9e3ed399cffe344b2b0903565084ab938900b921",
-                "reference": "9e3ed399cffe344b2b0903565084ab938900b921",
+                "url": "https://api.github.com/repos/washeeb/zionex-platform/zipball/e4669c4fdae2d00627a70653c8fdbdd91a93c396",
+                "reference": "e4669c4fdae2d00627a70653c8fdbdd91a93c396",
                 "shasum": ""
             },
             "require": {
@@ -8450,10 +8450,10 @@
             ],
             "description": "ZionEX Platform: the parts every ZionEX app shares (licensing, audit trail and outbox).",
             "support": {
-                "source": "https://github.com/washeeb/zionex-platform/tree/backup-destinations",
+                "source": "https://github.com/washeeb/zionex-platform/tree/v0.8.0",
                 "issues": "https://github.com/washeeb/zionex-platform/issues"
             },
-            "time": "2026-12-13T07:13:23+00:00"
+            "time": "2026-12-13T07:59:59+00:00"
         },
         {
             "name": "tijsverkoyen/css-to-inline-styles",
@@ -12386,18 +12386,9 @@
             "published-time": "2025-12-08T11:19:39+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "synclytics/zionex-platform",
-            "version": "dev-backup-destinations",
-            "alias": "0.8.0",
-            "alias_normalized": "0.8.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "synclytics/zionex-platform": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
