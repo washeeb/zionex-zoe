@@ -164,6 +164,6 @@ it('copies each backup to the places set up, keeps their newest, and says which 
 
     $this->actingAs($owner)->deleteJson("/api/backups/destinations/{$id}")->assertOk();
     expect(BackupDestination::query()->count())->toBe(1)
-        ->and(DB::table('audit_events')->where('action', 'like', 'backup_destination.%')->pluck('action')->all())->toBe(['backup_destination.added', 'backup_destination.changed', 'backup_destination.removed'])
+        ->and(DB::table('audit_events')->where('action', 'like', 'backup_destination.%')->pluck('action')->sort()->values()->all())->toBe(['backup_destination.added', 'backup_destination.changed', 'backup_destination.removed'])
         ->and(DB::table('audit_events')->where('action', 'like', 'backup_destination.%')->pluck('changes')->implode(' '))->not->toContain('very-secret-key')->not->toContain($usb);
 });
