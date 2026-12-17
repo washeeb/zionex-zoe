@@ -175,10 +175,11 @@ function Screens({ dark }: { dark: boolean }) {
 
 /** The person's own light or dark choice (kept on the server once signed in; the computer's setting before). */
 function Themed() {
-  const { shell } = useSession()
+  const { shell, info } = useSession()
   const dark = useDark(shell?.prefs.appearance ?? 'system')
+  // The church's colour, or the season's when it follows the church year; Zoe's sky blue when it has none.
   return (
-    <ZionexProvider variation={ZOE} dark={dark}>
+    <ZionexProvider variation={ZOE} colour={shell?.church.colour ?? info?.colour} dark={dark}>
       <Screens dark={dark} />
     </ZionexProvider>
   )

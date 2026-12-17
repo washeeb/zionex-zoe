@@ -195,4 +195,6 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 
 Settled 2026-12-13 (owner): off-site backup copies are **free** (12d); SMS and WhatsApp are paid **both ways**, the
 church's own provider account or SyncLytics credit bundles, and WhatsApp through the church's own account is **free**;
-Zoe's colour is **sky blue on slate** (deep teal was dropped as too close to the Suite's teal).
+Zoe's colour is **sky blue on slate** (deep teal was dropped as too close to the Suite's teal). The church's own
+colour stays, kept readable by the theme, and the **church-year colours** are free, a switch for each church, off
+by default (built 2026-12-17, Western calendar; Church details).

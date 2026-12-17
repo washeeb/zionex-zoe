@@ -15,7 +15,13 @@ first sign-in.
 The set-up page walks through:
 
 1. **Licence** (Chapter 7).
-2. **Church details**: the name members see, logo, address and contacts.
+2. **Church details**: the name members see, logo, address and contacts, and the **church colour** (optional).
+   Zoe uses it for buttons, links and the menu, and darkens or lightens it where needed so words stay readable in
+   light and dark. Leave it empty for Zoe's sky blue.
+   **Follow the church year** (off at first) changes that colour with the seasons: purple in Advent and Lent, gold at
+   Christmas, Epiphany and Easter, red in Holy Week and at Pentecost, green the rest of the year. The dates follow
+   the Western church calendar, in the church's own time zone. **Why off at first:** many churches do not keep the
+   church year; those that do can turn it on in one click, and turning it off brings back their own colour.
 3. **Structure**: head office and the places under it (areas, districts, assemblies, branches), as your church
    calls them. Each staff member later works at one place, and sees what belongs to it.
 4. **Departments**: ministries and groups (youth, women, choir, ushering…).

@@ -65,7 +65,7 @@ function ProfileScreen() {
   return profile ? <ProfilePage profile={profile} reload={load} /> : <Loader variation={ZOE} />
 }
 
-function Screens({ dark }: { dark: boolean }) {
+function Screens({ dark, onColour }: { dark: boolean; onColour: (colour: string | null) => void }) {
   const s = useStyles()
   const path = usePath()
   // undefined: still asking; null: the member app is not turned on (info) or nobody is signed in (me).
@@ -84,7 +84,7 @@ function Screens({ dark }: { dark: boolean }) {
 
   useEffect(() => {
     void registerWorker()
-    get<Info>('/my-api/info').then((i) => { setInfo(i); void refresh() }).catch((e) => {
+    get<Info>('/my-api/info').then((i) => { setInfo(i); onColour(i.colour ?? null); void refresh() }).catch((e) => {
       if (e instanceof ApiError && e.status === 404) setInfo(null)
       else setError(e)
     })
@@ -121,9 +121,10 @@ function Screens({ dark }: { dark: boolean }) {
 /** The member app (part 11, paid extra): the church's own app for its members, at /my/. */
 export function MyApp() {
   const dark = useDark('system')
+  const [colour, setColour] = useState<string | null>(null) // the church's, or the season's (church year)
   return (
-    <ZionexProvider variation={ZOE} dark={dark}>
-      <Screens dark={dark} />
+    <ZionexProvider variation={ZOE} colour={colour} dark={dark}>
+      <Screens dark={dark} onColour={setColour} />
     </ZionexProvider>
   )
 }

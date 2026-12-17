@@ -13,11 +13,11 @@ class Church extends Model
 
     protected $guarded = ['id', 'version'];
 
-    protected $attributes = ['version' => 1, 'uses_areas' => true, 'uses_districts' => true];
+    protected $attributes = ['version' => 1, 'uses_areas' => true, 'uses_districts' => true, 'church_year' => false];
 
     protected function casts(): array
     {
-        return ['uses_areas' => 'boolean', 'uses_districts' => 'boolean', 'setup_completed_at' => 'datetime'];
+        return ['uses_areas' => 'boolean', 'uses_districts' => 'boolean', 'church_year' => 'boolean', 'setup_completed_at' => 'datetime'];
     }
 
     /** @var array<string, string> church id => code, for this request */

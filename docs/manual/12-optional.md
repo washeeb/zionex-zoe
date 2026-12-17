@@ -46,6 +46,9 @@ from SyncLytics**. Once SyncLytics has added it, it shows in Zoe after the next 
 - **WhatsApp:** on the WhatsApp card choose **SyncLytics credit** and save. **Why:** messages then come from
   SyncLytics' WhatsApp number with the church's name first, and need no Meta account of your own. Each message uses
   one credit.
+- **Bundles** (GHS, before any VAT and levies; credit never runs out): SMS 500 for 25, 2,000 for 90, 5,000 for
+  200, 20,000 for 700; WhatsApp 100 for 60, 500 for 275, 2,000 for 1,000. **Why WhatsApp costs more:** Meta charges
+  for each message; through the church's own WhatsApp account it is free of SyncLytics' charge.
 - **Check the credit** on the same page says what is left. When it runs out, a message stops with "Not enough
   SyncLytics credit"; once SyncLytics adds more, **Send again** goes on from where it stopped.
 - Delivery reports do not come back this way: messages show as "sent".

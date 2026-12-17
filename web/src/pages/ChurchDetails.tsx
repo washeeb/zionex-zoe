@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { del, get, patch, post } from '../api'
 import { ErrorBar, Loading, PageHeader, useUi } from '../components/ui'
 import { useSession } from '../session'
+import { ZOE } from '../brand'
 import type { Church } from '../types'
 
 /** The church's details, levels in use and logo. Used on its own page and inside the set-up wizard. */
@@ -24,7 +25,7 @@ export function ChurchDetailsForm({ onSaved }: { onSaved?: () => void }) {
       setChurch(await patch<Church>('/api/church', {
         name: church.name, short_name: church.short_name || null, code: church.code, address: church.address || null, phone: church.phone || null,
         email: church.email || null, website: church.website || null, currency: church.currency, timezone: church.timezone,
-        uses_areas: church.uses_areas, uses_districts: church.uses_districts,
+        uses_areas: church.uses_areas, uses_districts: church.uses_districts, colour: church.colour || null, church_year: church.church_year,
       }))
       setSaved(true)
       await refresh()
@@ -72,6 +73,16 @@ export function ChurchDetailsForm({ onSaved }: { onSaved?: () => void }) {
         {church.has_logo && <Button onClick={() => void del<Church>('/api/church/logo').then(setChurch).then(refresh).catch(setError)}>Remove the logo</Button>}
         <span className={ui.muted}>PNG, JPEG or WebP, up to 1 MB.</span>
       </div>
+      <Field label="Church colour" hint="Used for buttons, links and the menu. Zoe darkens or lightens it where needed so words stay readable in light and dark. Leave it empty for Zoe's sky blue.">
+        <div className={ui.row}>
+          <input type="color" aria-label="Church colour" value={church.colour ?? church.accent.colour ?? ZOE.colour} onChange={(e) => set('colour', e.target.value)}
+            style={{ width: 48, height: 32, padding: 0, border: 'none', background: 'none' }} />
+          {church.colour && <Button onClick={() => set('colour', null)}>Use Zoe's colour</Button>}
+        </div>
+      </Field>
+      <Switch checked={church.church_year} onChange={(_, d) => set('church_year', d.checked)}
+        label="Follow the church year: purple in Advent and Lent, gold at Christmas and Easter, red in Holy Week and at Pentecost, green the rest of the year" />
+      {church.church_year && church.accent.season && <span className={ui.muted}>Now: {church.accent.season}. The church colour above is used again when this is off.</span>}
       <div><Button type="submit" appearance="primary">Save</Button></div>
     </form>
   )

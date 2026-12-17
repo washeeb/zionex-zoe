@@ -11,7 +11,7 @@ export type LicenceState = {
   version?: string; build_id?: string | null; update?: { version: string; released_on: string | null; notes: string | null } | null
   last_checkin_at?: string | null; checks_in?: boolean
 }
-export type PublicInfo = { installed: boolean; name: string | null; short_name: string | null; has_logo: boolean; product: string }
+export type PublicInfo = { installed: boolean; name: string | null; short_name: string | null; has_logo: boolean; product: string; colour?: string | null }
 export type Unit = {
   id: string; parent_id: string | null; level: 'head_office' | 'area' | 'district' | 'assembly'; name: string; code: string
   is_active: boolean; can_view: boolean; can_add_under: boolean; can_change: boolean
@@ -20,6 +20,7 @@ export type Church = {
   id: string; name: string; short_name: string | null; code: string; address: string | null; phone: string | null; email: string | null
   website: string | null; currency: string; timezone: string; uses_areas: boolean; uses_districts: boolean
   setup_completed_at: string | null; has_logo: boolean; levels: Record<string, string>
+  colour: string | null; church_year: boolean; accent: { colour: string | null; season: string | null }
 }
 export type Department = { id: string; name: string; code: string; is_active: boolean }
 export type Group = {
