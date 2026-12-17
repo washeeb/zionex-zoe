@@ -38,7 +38,7 @@ final class MemberAppPageController
         return response()->json([
             'name' => $name, 'short_name' => $church?->short_name ?: mb_substr($name, 0, 12), 'description' => "{$name}: the member app. Powered by ZionEX Zoe.",
             'id' => '/my/', 'start_url' => '/my/', 'scope' => '/my/', 'display' => 'standalone',
-            'background_color' => '#4C0519', 'theme_color' => '#4C0519', 'categories' => ['lifestyle', 'social'],
+            'background_color' => '#0F172A', 'theme_color' => '#0F172A', 'categories' => ['lifestyle', 'social'],
             'icons' => [
                 ['src' => '/app-build/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png'],
                 ['src' => '/app-build/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png'],

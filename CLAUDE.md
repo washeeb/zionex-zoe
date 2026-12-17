@@ -6,7 +6,7 @@
   at `/app/…`. `npm run dev` (port 5180) proxies `/api` and `/auth` to 8020. The member app comes in a later part.
 - Look: the ZionEX back office in Zoe's variation, from `@washeeb/zionex-office-ui` + `@washeeb/zionex-tokens`
   (GitHub Packages; `web/.npmrc` reads `NODE_AUTH_TOKEN`, locally `$env:NODE_AUTH_TOKEN = gh auth token`). Colours
-  (wine #9F1239, gold #C9A227, navy #031E4C) and the cross mark come from the tokens: no hex colours in `web/src`.
+  (sky blue #0284C7 on slate, gold #C9A227; owner 2026-12-13) and the cross mark come from the tokens: no hex colours in `web/src`.
   Change the look in the Platform, not here.
 - Shared code lives in ZionEX Platform (`../zionex-platform`, Composer `synclytics/zionex-platform`): licensing,
   audit trail, outbox, recorder, sign-in, the office look. Code the Suite has moves there when Zoe needs it; never copy it into this repo.
