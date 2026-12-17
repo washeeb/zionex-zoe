@@ -38,6 +38,8 @@ this list and nothing is lost on the way. Each line says what to set and why.
   outbound https. Delivery reports and STOP replies arrive at `https://<server>/hooks/whatsapp` (no sign-in, signed
   with the app secret), so they need the server reachable from the internet with https; without it messages still
   send and show as "sent".
+- **SyncLytics SMS/WhatsApp credit (an option):** messages go through SyncLytics' licence server (the address in
+  the licence key) over outbound https; the daily licence check-in must be working.
 - **Restoring** is done on the server: `php artisan zoe:restore <file>` puts Zoe in maintenance mode, replaces the
   database and the files, and writes the backup's `.env` as `.env.from-backup` to compare keys.
 

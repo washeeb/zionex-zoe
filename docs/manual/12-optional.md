@@ -35,6 +35,21 @@ WhatsApp Cloud API). Zoe charges nothing for this; Meta bills the church for eac
 New lines in a message are sent as " · ", because WhatsApp does not allow them in a template's blank. Receipts
 and member app sign-in codes still go by SMS or e-mail.
 
+### SyncLytics credit instead of your own account
+
+A church that does not want its own SMS provider or WhatsApp Business account can buy **SMS and WhatsApp credit
+from SyncLytics**. Once SyncLytics has added it, it shows in Zoe after the next daily licence check-in (Chapter 7).
+
+- **SMS:** in Message settings choose the provider **SyncLytics credit**, type the sender name you would like, and
+  save. **Why:** SyncLytics asks its provider to approve that name for you; until it is approved, messages come
+  from SyncLytics' name. Each part of an SMS uses one credit.
+- **WhatsApp:** on the WhatsApp card choose **SyncLytics credit** and save. **Why:** messages then come from
+  SyncLytics' WhatsApp number with the church's name first, and need no Meta account of your own. Each message uses
+  one credit.
+- **Check the credit** on the same page says what is left. When it runs out, a message stops with "Not enough
+  SyncLytics credit"; once SyncLytics adds more, **Send again** goes on from where it stopped.
+- Delivery reports do not come back this way: messages show as "sent".
+
 ## 12.2 Online giving (giving extra)
 
 **Giving → Online payment settings**: the provider (Paystack, Hubtel or Flutterwave) and its keys. Members then give

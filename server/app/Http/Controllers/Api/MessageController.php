@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Messages\Credit;
 use App\Domain\Messages\Gateways\WhatsApp;
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Phone;
@@ -21,6 +22,7 @@ use App\Models\MessageTemplate;
 use App\Security\Authorizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 
 /** Messages to members (part 6a): writing and sending, what became of each, saved wordings, the stop list, settings. */
 final class MessageController
@@ -76,7 +78,7 @@ final class MessageController
             'placeholders' => Messaging::PLACEHOLDERS,
             'sms' => ['ready' => $settings->smsReady(), 'provider' => MessageSetting::PROVIDERS[$settings->sms_provider] ?? null, 'sender' => $settings->sms_sender,
                 'max' => Messaging::SMS_MAX],
-            'whatsapp' => ['ready' => $settings->whatsappReady(), 'max' => WhatsApp::MAX],
+            'whatsapp' => ['ready' => $settings->whatsappReady(), 'max' => WhatsApp::MAX, 'via' => $settings->whatsappVia()],
             'email' => ['ready' => Messaging::emailReady(), 'max' => Messaging::EMAIL_MAX],
             'skipped' => MessageRecipient::SKIPPED,
             'can_set_up' => $messaging->mayRun($me),
@@ -199,7 +201,7 @@ final class MessageController
     /** The church's WhatsApp Business account (free); off: true switches it off. */
     public function saveWhatsApp(Request $request, Messaging $messaging): JsonResponse
     {
-        $d = $request->validate(['phone_number_id' => 'nullable|string|max:30', 'token' => 'nullable|string|max:1000', 'template' => 'nullable|string|max:512',
+        $d = $request->validate(['via' => 'nullable|in:own,synclytics', 'phone_number_id' => 'nullable|string|max:30', 'token' => 'nullable|string|max:1000', 'template' => 'nullable|string|max:512',
             'language' => 'nullable|string|max:10', 'app_secret' => 'nullable|string|max:200', 'off' => 'boolean']);
 
         return response()->json(self::settingsRow($messaging->saveWhatsApp($this->me($request), $d)));
@@ -349,7 +351,8 @@ final class MessageController
         }
 
         return ['sms_provider' => $s->sms_provider, 'sms_sender' => $s->sms_sender, 'country_code' => $s->country_code, 'audience_rule' => $s->audience_rule,
-            'ready' => $s->smsReady(), 'providers' => MessageSetting::PROVIDERS, 'keys' => $keys, 'audience_rules' => MessageSetting::AUDIENCE_RULES,
+            'ready' => $s->smsReady(), 'providers' => Credit::available() || $s->sms_provider === 'synclytics' ? MessageSetting::PROVIDERS : Arr::except(MessageSetting::PROVIDERS, 'synclytics'),
+            'credit' => Credit::summary(), 'keys' => $keys, 'audience_rules' => MessageSetting::AUDIENCE_RULES,
             'email_ready' => Messaging::emailReady(), 'mail_from' => config('mail.from.address'), 'whatsapp' => self::whatsappRow($s)];
     }
 
@@ -363,7 +366,7 @@ final class MessageController
             $fields[$key] = ['label' => $label, 'secret' => $secret, 'value' => $secret ? '' : $value, 'saved' => $secret && $value !== '' ? '…'.mb_substr($value, -4) : null];
         }
 
-        return ['ready' => $s->whatsappReady(), 'fields' => $fields, 'webhook_url' => url('/hooks/whatsapp'), 'verify_token' => $w['verify_token'] ?? null,
+        return ['ready' => $s->whatsappReady(), 'via' => $s->whatsappVia(), 'own_ready' => filled($w['phone_number_id'] ?? null) && filled($w['token'] ?? null), 'fields' => $fields, 'webhook_url' => url('/hooks/whatsapp'), 'verify_token' => $w['verify_token'] ?? null,
             'reports' => filled($w['app_secret'] ?? null)];
     }
 }

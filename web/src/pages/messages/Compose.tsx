@@ -79,7 +79,8 @@ export function ComposePage() {
   return (
     <div className={ui.page}>
       <PageHeader title={{ sms: 'New SMS', whatsapp: 'New WhatsApp message', email: 'New e-mail' }[channel]}
-        intro={{ sms: smsIntro, whatsapp: 'Sent from the church\'s WhatsApp Business number with its approved template. Meta charges the church for each conversation.',
+        intro={{ sms: smsIntro, whatsapp: o.whatsapp.via === 'synclytics' ? 'Sent from SyncLytics\' WhatsApp number with the church\'s name first, paid from the church\'s SyncLytics credit.'
+            : 'Sent from the church\'s WhatsApp Business number with its approved template. Meta charges the church for each conversation.',
           email: 'Sent from the church\'s e-mail address, with a link to stop e-mails at the foot.' }[channel]}
         actions={<>{(['sms', 'whatsapp', 'email'] as const).filter((c) => c !== channel && (c !== 'whatsapp' || o.whatsapp.ready)).map((c) => (
           <Button key={c} onClick={() => go(`/messages/new?channel=${c}`)}>{c === 'email' ? 'Write an e-mail instead' : `Write ${c === 'sms' ? 'an SMS' : 'a WhatsApp message'} instead`}</Button>))}</>} />

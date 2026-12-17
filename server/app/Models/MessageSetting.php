@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Messages\Credit;
 use App\Domain\Messages\Messaging;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -14,7 +15,7 @@ class MessageSetting extends Model
 {
     use HasUuids;
 
-    public const PROVIDERS = ['hubtel' => 'Hubtel', 'arkesel' => 'Arkesel', 'mnotify' => 'mNotify (BMS)', 'twilio' => 'Twilio'];
+    public const PROVIDERS = ['hubtel' => 'Hubtel', 'arkesel' => 'Arkesel', 'mnotify' => 'mNotify (BMS)', 'twilio' => 'Twilio', 'synclytics' => 'SyncLytics credit'];
 
     /** The keys each provider needs, with their labels. */
     public const KEYS = [
@@ -22,6 +23,7 @@ class MessageSetting extends Model
         'arkesel' => ['api_key' => 'API key'],
         'mnotify' => ['api_key' => 'API key'],
         'twilio' => ['account_sid' => 'Account SID', 'auth_token' => 'Auth token'],
+        'synclytics' => [], // paid from the church's SyncLytics credit: no keys of its own
     ];
 
     /** What WhatsApp needs from the church's WhatsApp Business account (Meta), with their labels; true = a secret. */
@@ -56,17 +58,30 @@ class MessageSetting extends Model
     {
         $keys = self::KEYS[$this->sms_provider] ?? null;
 
+        if ($this->sms_provider === 'synclytics') {
+            return (bool) $this->sms_sender && Credit::available();
+        }
+
         return $keys !== null && $this->sms_sender && collect($keys)->keys()->every(fn ($k) => filled($this->credentials[$k] ?? null));
     }
 
     public function whatsappReady(): bool
     {
         $w = (array) $this->whatsapp;
+        if ($this->whatsappVia() === 'synclytics') {
+            return Credit::available();
+        }
 
         return filled($w['phone_number_id'] ?? null) && filled($w['token'] ?? null) && filled($w['template'] ?? null);
     }
 
     /** Whether a channel can send now. */
+    /** WhatsApp through the church's own account ("own") or SyncLytics' number on SyncLytics credit. */
+    public function whatsappVia(): string
+    {
+        return ($this->whatsapp['via'] ?? null) === 'synclytics' ? 'synclytics' : 'own';
+    }
+
     public function ready(string $channel): bool
     {
         return match ($channel) {

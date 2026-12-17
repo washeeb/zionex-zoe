@@ -4,6 +4,7 @@ use App\Domain\Licensing\CheckIn;
 use App\Domain\Licensing\Licence;
 use App\Domain\Licensing\ReleaseManifest;
 use App\Domain\Licensing\Watermark;
+use App\Domain\Messages\Credit;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -101,12 +102,16 @@ it('checks in daily: keeps the answer, tells the licence manager of a newer vers
         $next = [$extra, $secret];
     };
 
-    $answer(['latest' => ['version' => '1.2.0', 'released_on' => '2026-12-20', 'notes' => 'Faster pages']]);
+    $answer(['latest' => ['version' => '1.2.0', 'released_on' => '2026-12-20', 'notes' => 'Faster pages'],
+        'messages' => ['token' => 'relay-token-1', 'sms' => 900, 'whatsapp' => 50, 'sender' => 'GraceChapel']]);
     $this->artisan('licence:checkin')->expectsOutputToContain('Licence confirmed.')->assertSuccessful();
     Http::assertSent(fn (HttpRequest $r) => $r->url() === 'https://licence.test/api/license/checkin' && $r['product'] === 'zoe' && $r['version'] === '1.0.0'
         && $r['tampered'] === false && $r['build_id'] === 'BTEST1234');
     expect(DB::table('licenses')->where('is_current', true)->value('checkin_status'))->toBe('active')
         ->and(CheckIn::update())->toBe(['version' => '1.2.0', 'released_on' => '2026-12-20', 'notes' => 'Faster pages']);
+    // SyncLytics message credit comes with the answer; the token is kept encrypted.
+    expect(Credit::summary())->toMatchArray(['sms' => 900, 'whatsapp' => 50, 'sender' => 'GraceChapel'])
+        ->and(DB::table('system_meta')->where('key', Credit::KEY)->value('value'))->not->toContain('relay-token-1');
     $this->actingAs($owner)->getJson('/api/licence')->assertJsonPath('version', '1.0.0')->assertJsonPath('update.version', '1.2.0');
     $this->actingAs($owner)->getJson('/api/portal')->assertJsonFragment(['label' => 'A new version of ZionEX Zoe is out: 1.2.0']);
 
@@ -120,6 +125,7 @@ it('checks in daily: keeps the answer, tells the licence manager of a newer vers
     $answer();
     $this->artisan('licence:checkin')->assertSuccessful();
     expect(app(Licence::class)->status()['customer'])->toBe('Grace Chapel (renewed)')->and(CheckIn::update())->toBeNull();
+    expect(Credit::available())->toBeFalse(); // an answer without credit forgets it
 
     // Revoked: view only.
     $renewed = null;

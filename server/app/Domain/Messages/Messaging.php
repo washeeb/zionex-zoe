@@ -133,6 +133,14 @@ final class Messaging
         $this->mustRun($by);
         $s = $this->settings($by->church_id);
         $old = (array) $s->whatsapp;
+        if (($d['via'] ?? null) === 'synclytics') { // SyncLytics' number on SyncLytics credit; the church's own keys stay for later
+            if (! Credit::available()) {
+                throw new MessagingException('This copy has no SyncLytics message credit yet. Buy a bundle from SyncLytics; it shows here after the next licence check-in.');
+            }
+            $s->whatsapp = ['via' => 'synclytics'] + $old;
+
+            return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'message_settings.changed'));
+        }
         $w = [];
         foreach (MessageSetting::WHATSAPP_KEYS as $key => [, $secret]) {
             $value = trim((string) ($d[$key] ?? ''));
@@ -157,6 +165,7 @@ final class Messaging
             throw new MessagingException('The template language is a code such as en or en_US, as in WhatsApp Manager.');
         }
         $w['verify_token'] = $old['verify_token'] ?? Str::random(32);
+        $w['via'] = 'own';
         $s->whatsapp = $w;
 
         return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $s, 'message_settings.changed'));
@@ -487,7 +496,7 @@ final class Messaging
     public static function provider(string $channel, MessageSetting $s): ?string
     {
         return match ($channel) {
-            'sms' => $s->sms_provider, 'whatsapp' => 'whatsapp', default => null
+            'sms' => $s->sms_provider, 'whatsapp' => $s->whatsappVia() === 'synclytics' ? 'synclytics' : 'whatsapp', default => null
         };
     }
 

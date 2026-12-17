@@ -38,7 +38,7 @@ const options = {
   whatsapp: { ready: false, max: 1000 }, email: { ready: false, max: 20000 }, skipped: { no_address: 'No number or e-mail', refused: 'Said no to messages' }, can_set_up: false,
 }
 
-const whatsappOff = { ready: false, reports: false, webhook_url: 'https://church.example.test/hooks/whatsapp', verify_token: null, fields: {
+const whatsappOff = { ready: false, via: 'own', own_ready: false, reports: false, webhook_url: 'https://church.example.test/hooks/whatsapp', verify_token: null, fields: {
   phone_number_id: { label: 'Phone number ID', secret: false, value: '', saved: null }, token: { label: 'Access token', secret: true, value: '', saved: null },
   template: { label: 'Template name', secret: false, value: '', saved: null }, language: { label: 'Template language', secret: false, value: '', saved: null },
   app_secret: { label: 'App secret', secret: true, value: '', saved: null } } }
@@ -80,7 +80,7 @@ describe('messages', () => {
       providers: { hubtel: 'Hubtel', arkesel: 'Arkesel', mnotify: 'mNotify (BMS)', twilio: 'Twilio' },
       keys: { arkesel: { api_key: { label: 'API key', saved: '…1234' } }, hubtel: {}, mnotify: {}, twilio: {} },
       audience_rules: { not_refused: 'Everyone who has not said no', agreed: 'Only those who agreed to messages' }, email_ready: false, mail_from: null,
-      whatsapp: whatsappOff }
+      whatsapp: whatsappOff, credit: null }
     const sent = server({ ...base, 'GET /api/message-settings': [200, settings], 'PUT /api/message-settings': [200, settings] })
     render(<App />)
     expect(await screen.findByText('Saved (…1234). Leave empty to keep it.')).toBeTruthy()
@@ -95,7 +95,7 @@ describe('messages', () => {
     window.history.replaceState({}, '', '/app/message-settings')
     sessionStorage.clear()
     const settings = { sms_provider: null, sms_sender: null, country_code: '233', audience_rule: 'not_refused', ready: false, providers: { arkesel: 'Arkesel' },
-      keys: { arkesel: {} }, audience_rules: { not_refused: 'Everyone who has not said no' }, email_ready: false, mail_from: null, whatsapp: whatsappOff }
+      keys: { arkesel: {} }, audience_rules: { not_refused: 'Everyone who has not said no' }, email_ready: false, mail_from: null, whatsapp: whatsappOff, credit: null }
     const on = { ...settings, whatsapp: { ready: true, reports: true, webhook_url: 'https://church.example.test/hooks/whatsapp', verify_token: 'vt-abc',
       fields: { ...whatsappOff.fields, phone_number_id: { ...whatsappOff.fields.phone_number_id, value: '109876543210' },
         token: { ...whatsappOff.fields.token, saved: '…4321' }, template: { ...whatsappOff.fields.template, value: 'zoe_message' },
@@ -112,5 +112,20 @@ describe('messages', () => {
     expect((screen.getByLabelText(/^Access token/) as HTMLInputElement).value).toBe('')
     expect(screen.getByText('Saved (…4321). Leave empty to keep it.')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Switch WhatsApp off' })).toBeTruthy()
+  })
+
+  it('offers SyncLytics credit for WhatsApp once the church has some, without asking for keys', async () => {
+    window.history.replaceState({}, '', '/app/message-settings')
+    sessionStorage.clear()
+    const settings = { sms_provider: null, sms_sender: null, country_code: '233', audience_rule: 'not_refused', ready: false,
+      providers: { arkesel: 'Arkesel', synclytics: 'SyncLytics credit' }, keys: { arkesel: {}, synclytics: {} }, audience_rules: { not_refused: 'Everyone who has not said no' },
+      email_ready: false, mail_from: null, whatsapp: whatsappOff, credit: { sms: 900, whatsapp: 50, sender: 'SyncLytics', at: '2026-12-13T03:15:00Z' } }
+    const sent = server({ ...base, 'GET /api/message-settings': [200, settings], 'PUT /api/message-settings/whatsapp': [200, { ...settings, whatsapp: { ...whatsappOff, ready: true, via: 'synclytics' } }] })
+    render(<App />)
+    fireEvent.click(await screen.findByLabelText(/^SyncLytics credit \(50 WhatsApp messages left\)/))
+    expect(screen.queryByLabelText(/^Access token/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save WhatsApp' }))
+    await vi.waitFor(() => expect(sent.some((r) => r.method === 'PUT')).toBe(true))
+    expect(sent.find((r) => r.method === 'PUT')!.body).toEqual({ via: 'synclytics' })
   })
 })

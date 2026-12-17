@@ -23,6 +23,6 @@ export type Named = { id: string; name: string }
 export type ComposeOptions = {
   places: (Named & { level: string })[]; groups: (Named & { unit: string | null })[]; departments: Named[]; stages: Named[]; templates: Template[]
   placeholders: Record<string, string>; sms: { ready: boolean; provider: string | null; sender: string | null; max: number }
-  whatsapp: { ready: boolean; max: number }; email: { ready: boolean; max: number }; skipped: Record<string, string>; can_set_up: boolean
+  whatsapp: { ready: boolean; max: number; via?: 'own' | 'synclytics' }; email: { ready: boolean; max: number }; skipped: Record<string, string>; can_set_up: boolean
 }
 export type Preview = { total: number; will_get: number; skipped: Record<string, number>; parts: number; sample: string[]; measure: { parts: number; plain: boolean; length: number } }

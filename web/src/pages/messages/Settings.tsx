@@ -8,9 +8,10 @@ type Settings = {
   sms_provider: string | null; sms_sender: string | null; country_code: string; audience_rule: string; ready: boolean
   providers: Record<string, string>; keys: Record<string, Record<string, { label: string; saved: string | null }>>
   audience_rules: Record<string, string>; email_ready: boolean; mail_from: string | null; whatsapp: WhatsAppRow
+  credit: { sms: number; whatsapp: number; sender: string | null; at: string } | null
 }
 type WhatsAppRow = {
-  ready: boolean; reports: boolean; webhook_url: string; verify_token: string | null
+  ready: boolean; via: 'own' | 'synclytics'; own_ready: boolean; reports: boolean; webhook_url: string; verify_token: string | null
   fields: Record<string, { label: string; secret: boolean; value: string; saved: string | null }>
 }
 
@@ -20,6 +21,7 @@ const HELP: Record<string, string> = {
   arkesel: 'From the Arkesel dashboard: SMS API → API key. The sender name must be approved in Sender ID Management first.',
   mnotify: 'From the BMS (mNotify) dashboard: API key. This way only reaches numbers in Ghana, Senegal, Côte d\'Ivoire and the account\'s own country.',
   twilio: 'From the Twilio console: Account SID and Auth token. The sender is a Twilio number (+…), a Messaging Service (MG…), or an approved sender name.',
+  synclytics: 'Paid from the SMS credit the church bought from SyncLytics: no provider account of your own. Each part of an SMS uses one credit. Your sender name is used once SyncLytics has had it approved; until then messages come from SyncLytics\' name.',
 }
 
 /** The church's SMS provider and its keys, the country for local numbers, and who gets messages. */
@@ -71,6 +73,9 @@ export function MessageSettingsPage() {
                   <Input type="password" autoComplete="off" value={keys[k] ?? ''} onChange={(_, x) => setKeys({ ...keys, [k]: x.value })} />
                 </Field>
               ))}
+              {d.sms_provider === 'synclytics' && s.credit && (
+                <p style={{ margin: 0 }}>Credit left at the last licence check-in: {s.credit.sms} SMS. Messages now come from "{s.credit.sender ?? 'SyncLytics'}".</p>
+              )}
               <Field label="Sender name" required hint="What people see the SMS come from: up to 11 letters and digits, approved by the provider.">
                 <Input value={d.sms_sender} onChange={(_, x) => setD({ ...d, sms_sender: x.value })} maxLength={d.sms_provider === 'twilio' ? 34 : 11} />
               </Field>
@@ -91,7 +96,7 @@ export function MessageSettingsPage() {
       {saved && <MessageBar intent="success"><MessageBarBody>Saved.</MessageBarBody></MessageBar>}
       <div className={ui.row}><Button appearance="primary" disabledFocusable={busy} onClick={() => void save()}>{busy ? 'Working…' : 'Save'}</Button></div>
       {s.ready && <Check provider={s.providers[s.sms_provider ?? ''] ?? 'The provider'} />}
-      <WhatsAppCard w={s.whatsapp} onSaved={(x) => setS({ ...s, whatsapp: x.whatsapp })} />
+      <WhatsAppCard w={s.whatsapp} credit={s.credit?.whatsapp ?? null} onSaved={(x) => setS({ ...s, whatsapp: x.whatsapp })} />
       <ReminderCards smsReady={s.ready} whatsappReady={s.whatsapp.ready} />
       <Card title="E-mail">
         <p style={{ margin: 0 }}>{s.email_ready
@@ -103,13 +108,14 @@ export function MessageSettingsPage() {
 }
 
 /** The church's own WhatsApp Business account (free in Zoe; Meta charges the church per conversation). */
-function WhatsAppCard({ w, onSaved }: { w: WhatsAppRow; onSaved: (s: Settings) => void }) {
+function WhatsAppCard({ w, credit, onSaved }: { w: WhatsAppRow; credit: number | null; onSaved: (s: Settings) => void }) {
   const ui = useUi()
   const plain = Object.fromEntries(Object.entries(w.fields).map(([k, f]) => [k, f.value]))
   const [d, setD] = useState<Record<string, string>>(plain)
   const [error, setError] = useState<unknown>(null)
   const [note, setNote] = useState<string | null>(null)
   const [number, setNumber] = useState('')
+  const [via, setVia] = useState<'own' | 'synclytics'>(w.via)
   const [busy, setBusy] = useState(false)
   const run = async (f: () => Promise<string>) => {
     setBusy(true)
@@ -118,7 +124,7 @@ function WhatsAppCard({ w, onSaved }: { w: WhatsAppRow; onSaved: (s: Settings) =
     try { setNote(await f()) } catch (e) { setError(e) } finally { setBusy(false) }
   }
   const save = (off = false) => run(async () => {
-    const x = await put<Settings>('/api/message-settings/whatsapp', off ? { off: true } : d)
+    const x = await put<Settings>('/api/message-settings/whatsapp', off ? { off: true } : via === 'synclytics' ? { via } : { ...d, via })
     onSaved(x)
     setD(Object.fromEntries(Object.entries(x.whatsapp.fields).map(([k, f]) => [k, f.value])))
     return off ? 'WhatsApp is switched off.' : 'Saved.'
@@ -130,13 +136,19 @@ function WhatsAppCard({ w, onSaved }: { w: WhatsAppRow; onSaved: (s: Settings) =
           Through the church's own WhatsApp Business account (Meta's WhatsApp Cloud API). Zoe charges nothing for it; Meta bills the church for each
           conversation it starts. Messages go out with one approved template whose text is just {'{{1}}'}: Zoe fills in the message.
         </p>
-        {Object.entries(w.fields).map(([k, f]) => (
+        {credit !== null && (
+          <RadioGroup value={via} onChange={(_, x) => setVia(x.value as 'own' | 'synclytics')}>
+            <Radio value="own" label="The church's own WhatsApp Business account" />
+            <Radio value="synclytics" label={`SyncLytics credit (${credit} WhatsApp messages left): sent from SyncLytics' number, with the church's name first`} />
+          </RadioGroup>
+        )}
+        {via === 'own' && Object.entries(w.fields).map(([k, f]) => (
           <Field key={k} label={f.label} required={k !== 'app_secret' && k !== 'language' && !f.saved}
             hint={f.saved ? `Saved (${f.saved}). Leave empty to keep it.` : k === 'app_secret' ? 'Needed for delivery reports and STOP replies.' : undefined}>
             <Input type={f.secret ? 'password' : 'text'} autoComplete="off" value={d[k] ?? ''} onChange={(_, x) => setD({ ...d, [k]: x.value })} />
           </Field>
         ))}
-        {w.ready && w.verify_token && (
+        {via === 'own' && w.ready && w.verify_token && (
           <>
             <p className={ui.muted} style={{ margin: 0 }}>
               In Meta's app, under WhatsApp → Configuration → Webhook, enter this address and verify token, then subscribe to "messages".
