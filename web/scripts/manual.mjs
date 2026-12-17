@@ -47,8 +47,8 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><title>${name} â€
 <style>
   @page { size: A4; margin: 18mm 16mm 20mm; }
   body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: #1f2937; }
-  h1 { font-size: 20pt; color: #4C0519; border-bottom: 3px solid #4C0519; padding-bottom: 4px; margin-top: 0; }
-  h2 { font-size: 14pt; color: #4C0519; margin-top: 22px; break-after: avoid; }
+  h1 { font-size: 20pt; color: #0C4A6E; border-bottom: 3px solid #0284C7; padding-bottom: 4px; margin-top: 0; }
+  h2 { font-size: 14pt; color: #0C4A6E; margin-top: 22px; break-after: avoid; }
   h3 { font-size: 11.5pt; margin-top: 16px; break-after: avoid; }
   .chapter { break-before: page; }
   code { font: 9pt Consolas, "Courier New", monospace; background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
