@@ -191,7 +191,9 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 
 ## Still to settle
 
-- **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Zoe".
+- **Name checks** done 2026-12-17 (`docs/decisions/2026-12-17-name-checks.md`): always "ZionEX Zoe", never "Zoe"
+  alone; "ZionEX" is registered by a software company in Korea and Japan only. Waiting on the owner: domains to buy,
+  a Ghana trademark filing and the social handles.
 
 Settled 2026-12-13 (owner): off-site backup copies are **free** (12d); SMS and WhatsApp are paid **both ways**, the
 church's own provider account or SyncLytics credit bundles, and WhatsApp through the church's own account is **free**;
