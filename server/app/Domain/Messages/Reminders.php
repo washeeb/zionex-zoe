@@ -71,6 +71,9 @@ final class Reminders
         if ($on && $channel === 'sms' && ! $this->messaging->settings($by->church_id)->smsReady()) {
             throw new MessagingException('Set up the SMS provider first (above), or send the reminder by e-mail.');
         }
+        if ($on && $channel === 'whatsapp' && ! $this->messaging->settings($by->church_id)->whatsappReady()) {
+            throw new MessagingException('Set up WhatsApp first (above), or send the reminder by SMS or e-mail.');
+        }
         $r->fill(['is_on' => $on, 'channel' => $channel, 'body' => $body, 'days_before' => $kind === 'birthday' ? 0 : $days, 'send_time' => $time]);
 
         return $this->recorder->transaction(fn () => $this->recorder->save($by->actor(), $r, 'message_reminder.changed'));
@@ -163,7 +166,7 @@ final class Reminders
                 default => 'A reminder: '.$label,
             }, 0, 150) : null,
             'body' => strtr($r->body, $fill), 'audience' => ['members' => $ids], 'audience_label' => mb_substr($label, 0, 250), 'send_at' => now(),
-            'provider' => $r->channel === 'sms' ? $this->messaging->settings($church->id)->sms_provider : null, 'created_by' => null, 'made_by' => $r->kind,
+            'provider' => Messaging::provider($r->channel, $this->messaging->settings($church->id)), 'created_by' => null, 'made_by' => $r->kind,
         ]), 'message.written'));
 
         return 1;

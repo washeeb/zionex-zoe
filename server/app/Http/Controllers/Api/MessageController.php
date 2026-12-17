@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Domain\Messages\Gateways\WhatsApp;
 use App\Domain\Messages\Messaging;
 use App\Domain\Messages\Phone;
 use App\Domain\Messages\Reminders;
@@ -30,7 +31,7 @@ final class MessageController
     {
         $me = $this->me($request);
         abort_unless(app(Authorizer::class)->holdsAnywhere($me, 'messages.send'), 403, 'You may not see messages.');
-        $f = $request->validate(['when' => 'nullable|in:sent,scheduled', 'channel' => 'nullable|in:sms,email', 'q' => 'nullable|string|max:100',
+        $f = $request->validate(['when' => 'nullable|in:sent,scheduled', 'channel' => 'nullable|in:sms,whatsapp,email', 'q' => 'nullable|string|max:100',
             'page' => 'nullable|integer|min:1', 'per_page' => 'nullable|integer|min:1|max:200']);
         $units = app(Authorizer::class)->reach($me, 'messages.send');
         $scheduled = ($f['when'] ?? 'sent') === 'scheduled';
@@ -75,6 +76,7 @@ final class MessageController
             'placeholders' => Messaging::PLACEHOLDERS,
             'sms' => ['ready' => $settings->smsReady(), 'provider' => MessageSetting::PROVIDERS[$settings->sms_provider] ?? null, 'sender' => $settings->sms_sender,
                 'max' => Messaging::SMS_MAX],
+            'whatsapp' => ['ready' => $settings->whatsappReady(), 'max' => WhatsApp::MAX],
             'email' => ['ready' => Messaging::emailReady(), 'max' => Messaging::EMAIL_MAX],
             'skipped' => MessageRecipient::SKIPPED,
             'can_set_up' => $messaging->mayRun($me),
@@ -149,7 +151,7 @@ final class MessageController
 
         return response()->json(['rows' => $rows->map(fn (MessageRecipient $r) => ['id' => $r->id, 'member_id' => $r->member_id,
             'name' => $r->member ? "{$r->member->first_name} {$r->member->last_name}" : '', 'number' => $r->member?->reference(),
-            'to' => $m->channel === 'sms' ? Phone::hint($r->address) : $r->address, 'status' => $r->status, 'skip_reason' => $r->skip_reason,
+            'to' => in_array($m->channel, Message::PHONE, true) ? Phone::hint($r->address) : $r->address, 'status' => $r->status, 'skip_reason' => $r->skip_reason,
             'error' => $r->error, 'parts' => $r->parts, 'sent_at' => $r->sent_at?->toIso8601String(), 'done_at' => $r->done_at?->toIso8601String()]),
             'total' => $total, 'page' => $page, 'per_page' => $per]);
     }
@@ -194,6 +196,22 @@ final class MessageController
         return response()->json(['result' => $messaging->testSms($this->me($request), $number)]);
     }
 
+    /** The church's WhatsApp Business account (free); off: true switches it off. */
+    public function saveWhatsApp(Request $request, Messaging $messaging): JsonResponse
+    {
+        $d = $request->validate(['phone_number_id' => 'nullable|string|max:30', 'token' => 'nullable|string|max:1000', 'template' => 'nullable|string|max:512',
+            'language' => 'nullable|string|max:10', 'app_secret' => 'nullable|string|max:200', 'off' => 'boolean']);
+
+        return response()->json(self::settingsRow($messaging->saveWhatsApp($this->me($request), $d)));
+    }
+
+    public function testWhatsApp(Request $request, Messaging $messaging): JsonResponse
+    {
+        $number = (string) $request->validate(['number' => 'required|string|max:30'])['number'];
+
+        return response()->json(['result' => $messaging->testWhatsApp($this->me($request), $number)]);
+    }
+
     public function balance(Request $request, Messaging $messaging): JsonResponse
     {
         $balance = $messaging->balance($this->me($request));
@@ -217,7 +235,7 @@ final class MessageController
 
     public function saveReminder(Request $request, Reminders $reminders, string $kind): JsonResponse
     {
-        $d = $request->validate(['is_on' => 'required|boolean', 'channel' => 'required|in:sms,email', 'days_before' => 'nullable|integer|min:0|max:14',
+        $d = $request->validate(['is_on' => 'required|boolean', 'channel' => 'required|in:sms,whatsapp,email', 'days_before' => 'nullable|integer|min:0|max:14',
             'send_time' => 'required|string|max:5', 'body' => 'required|string|max:1000']);
         $reminders->save($this->me($request), $kind, $d);
 
@@ -239,7 +257,7 @@ final class MessageController
     public function saveTemplate(Request $request, Messaging $messaging, ?string $id = null): JsonResponse
     {
         $me = $this->me($request);
-        $d = $request->validate(['name' => 'required|string|max:100', 'channel' => 'required|in:sms,email', 'subject' => 'nullable|string|max:150',
+        $d = $request->validate(['name' => 'required|string|max:100', 'channel' => 'required|in:sms,whatsapp,email', 'subject' => 'nullable|string|max:150',
             'body' => 'required|string|max:20000', 'is_active' => 'nullable|boolean']);
         $t = $id ? MessageTemplate::query()->where('church_id', $me->church_id)->findOrFail($id) : null;
         $t = $messaging->saveTemplate($me, $t, $d);
@@ -268,14 +286,14 @@ final class MessageController
 
         return response()->json(['rows' => $query->with('member:id,church_id,first_name,last_name,number', 'recorder:id,name')->orderByDesc('created_at')
             ->offset(($page - 1) * $per)->limit($per)->get()->map(fn (MessageOptOut $o) => ['id' => $o->id, 'channel' => $o->channel,
-                'address' => $o->channel === 'sms' ? '+'.$o->address : $o->address, 'member' => $o->member ? "{$o->member->first_name} {$o->member->last_name}" : null,
+                'address' => in_array($o->channel, Message::PHONE, true) ? '+'.$o->address : $o->address, 'member' => $o->member ? "{$o->member->first_name} {$o->member->last_name}" : null,
                 'member_id' => $o->member_id, 'how' => $o->how, 'note' => $o->note, 'by' => $o->recorder?->name, 'at' => $o->created_at?->toIso8601String()]),
             'total' => $total, 'page' => $page, 'per_page' => $per, 'can_remove' => $messaging->mayRun($me)]);
     }
 
     public function stop(Request $request, Messaging $messaging): JsonResponse
     {
-        $d = $request->validate(['channel' => 'required|in:sms,email', 'address' => 'required|string|max:150', 'note' => 'nullable|string|max:255']);
+        $d = $request->validate(['channel' => 'required|in:sms,whatsapp,email', 'address' => 'required|string|max:150', 'note' => 'nullable|string|max:255']);
         $o = $messaging->stop($this->me($request), $d['channel'], $d['address'], $d['note'] ?? null);
 
         return response()->json(['id' => $o->id], 201);
@@ -304,7 +322,7 @@ final class MessageController
     /** @return array<string, mixed> */
     private function messageRules(Request $request): array
     {
-        return $request->validate(['unit_id' => 'required|uuid', 'channel' => 'required|in:sms,email', 'subject' => 'nullable|string|max:150',
+        return $request->validate(['unit_id' => 'required|uuid', 'channel' => 'required|in:sms,whatsapp,email', 'subject' => 'nullable|string|max:150',
             'body' => 'nullable|string|max:20000', 'audience' => 'nullable|array', 'audience.places' => 'nullable|array', 'audience.groups' => 'nullable|array',
             'audience.departments' => 'nullable|array', 'audience.members' => 'nullable|array', 'audience.stages' => 'nullable|array',
             'audience.gender' => 'nullable|in:female,male', 'audience.age_min' => 'nullable|integer|min:0|max:120',
@@ -332,6 +350,20 @@ final class MessageController
 
         return ['sms_provider' => $s->sms_provider, 'sms_sender' => $s->sms_sender, 'country_code' => $s->country_code, 'audience_rule' => $s->audience_rule,
             'ready' => $s->smsReady(), 'providers' => MessageSetting::PROVIDERS, 'keys' => $keys, 'audience_rules' => MessageSetting::AUDIENCE_RULES,
-            'email_ready' => Messaging::emailReady(), 'mail_from' => config('mail.from.address')];
+            'email_ready' => Messaging::emailReady(), 'mail_from' => config('mail.from.address'), 'whatsapp' => self::whatsappRow($s)];
+    }
+
+    /** The WhatsApp settings for the page: secrets only as their last four characters; where Meta sends its reports. @return array<string, mixed> */
+    private static function whatsappRow(MessageSetting $s): array
+    {
+        $w = (array) $s->whatsapp;
+        $fields = [];
+        foreach (MessageSetting::WHATSAPP_KEYS as $key => [$label, $secret]) {
+            $value = (string) ($w[$key] ?? '');
+            $fields[$key] = ['label' => $label, 'secret' => $secret, 'value' => $secret ? '' : $value, 'saved' => $secret && $value !== '' ? '…'.mb_substr($value, -4) : null];
+        }
+
+        return ['ready' => $s->whatsappReady(), 'fields' => $fields, 'webhook_url' => url('/hooks/whatsapp'), 'verify_token' => $w['verify_token'] ?? null,
+            'reports' => filled($w['app_secret'] ?? null)];
     }
 }

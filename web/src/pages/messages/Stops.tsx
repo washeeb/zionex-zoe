@@ -7,7 +7,7 @@ import { ErrorBar, FormDialog, ListBar, PageHeader, ReasonDialog, useUi } from '
 import { go } from '../../router'
 import { at } from './Messages'
 
-type Stop = { id: string; channel: 'sms' | 'email'; address: string; member: string | null; member_id: string | null; how: 'by_hand' | 'link'; note: string | null; by: string | null; at: string | null }
+type Stop = { id: string; channel: 'sms' | 'whatsapp' | 'email'; address: string; member: string | null; member_id: string | null; how: 'by_hand' | 'link' | 'reply'; note: string | null; by: string | null; at: string | null }
 
 /** Numbers and e-mail addresses that asked for no more messages: nothing is sent to them. */
 export function StopsPage() {
@@ -23,7 +23,7 @@ export function StopsPage() {
   const columns: Column<Stop>[] = [
     { key: 'address', label: 'Number or e-mail', render: (s) => s.address },
     { key: 'member', label: 'Member', render: (s) => (s.member_id ? <a href={`/app/members/${s.member_id}`} onClick={(e) => { e.preventDefault(); go(`/members/${s.member_id}`) }}>{s.member}</a> : '') },
-    { key: 'how', label: 'How', render: (s) => (s.how === 'link' ? 'Stop link in an e-mail' : `${s.by ?? 'By hand'}${s.note ? `: ${s.note}` : ''}`) },
+    { key: 'how', label: 'How', render: (s) => (s.how === 'link' ? 'Stop link in an e-mail' : s.how === 'reply' ? 'Replied STOP on WhatsApp' : `${s.by ?? 'By hand'}${s.note ? `: ${s.note}` : ''}`) },
     { key: 'at', label: 'Since', render: (s) => (s.at ? at(s.at) : '') },
     { key: 'act', label: '', render: (s) => (data?.can_remove ? <Button size="small" onClick={() => setRemoving(s)}>Take off</Button> : '') },
   ]
@@ -50,10 +50,10 @@ function AddStop({ onClose, onSaved }: { onClose: () => void; onSaved: () => voi
   return (
     <FormDialog open title="Stop messages to" submit="Add to the stop list" onClose={onClose} onSubmit={async () => { await post('/api/message-stops', d); onSaved() }}>
       <Field label="Messages by">
-        <Select value={d.channel} onChange={(_, x) => setD({ ...d, channel: x.value })}><option value="sms">SMS</option><option value="email">E-mail</option></Select>
+        <Select value={d.channel} onChange={(_, x) => setD({ ...d, channel: x.value })}><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="email">E-mail</option></Select>
       </Field>
-      <Field label={d.channel === 'sms' ? 'Phone number' : 'E-mail address'} required>
-        <Input value={d.address} onChange={(_, x) => setD({ ...d, address: x.value })} maxLength={150} type={d.channel === 'sms' ? 'tel' : 'email'} />
+      <Field label={d.channel === 'email' ? 'E-mail address' : 'Phone number'} required>
+        <Input value={d.address} onChange={(_, x) => setD({ ...d, address: x.value })} maxLength={150} type={d.channel === 'email' ? 'email' : 'tel'} />
       </Field>
       <Field label="Note" hint="How they asked (by phone, in person…)."><Input value={d.note} onChange={(_, x) => setD({ ...d, note: x.value })} maxLength={255} /></Field>
     </FormDialog>

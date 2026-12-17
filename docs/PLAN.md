@@ -77,8 +77,11 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
    - 6b built 2026-12-11: notices (announcements) at a place, shown there and at the places under it, printed or sent
      as a message; rota, event and birthday reminders written by themselves each day; choosing by age and by not being
      seen at services.
-   - Still to come: push comes with the member app (part 11). WhatsApp waits for a church with a WhatsApp Business
-     account and approved message templates, the same as the check-in codes in part 2.
+   - WhatsApp built 2026-12-13 (free, owner): through the church's own WhatsApp Business account (Cloud API), one
+     approved template with one blank; messages, reminders, saved wordings and the stop list; delivery reports and
+     STOP replies by a signed webhook. Receipts and sign-in codes stay on SMS and e-mail.
+   - Still to come: push comes with the member app (part 11). SyncLytics SMS/WhatsApp credit bundles (an option,
+     through a relay on the licence server) wait for the licence server and the owner's prices and provider.
 7. **Giving and finance** (paid extra): tithes, offerings, special seeds, pledges and projects; cash counting and MoMo; receipts and
    annual giving statements; church accounts (income, expenses, budgets, bank), head-office remittances from
    assemblies.
@@ -189,4 +192,5 @@ licence option: giving and finance, projects and tasks, inventory, live stream a
 - **Name checks** before launch: domains, social handles and a trademark search for "ZionEX Zoe".
 
 Settled 2026-12-13 (owner): off-site backup copies are **free** (12d); SMS and WhatsApp are paid **both ways**, the
-church's own provider account or SyncLytics credit bundles; Zoe's colour is **deep teal**.
+church's own provider account or SyncLytics credit bundles, and WhatsApp through the church's own account is **free**;
+Zoe's colour is **sky blue on slate** (deep teal was dropped as too close to the Suite's teal).

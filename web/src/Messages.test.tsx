@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { App } from './App'
 
-// Part 6a screens: writing an SMS (who gets it, the words, sending) and the settings keeping keys out of sight.
+// Part 6a screens: writing an SMS (who gets it, the words, sending) and the settings keeping keys out of sight;
+// WhatsApp through the church's own account (2026-12-13).
 
 type Reply = [number, unknown]
 
@@ -34,8 +35,13 @@ const options = {
   places: [{ id: 'a1', name: 'Lamashegu Assembly', level: 'assembly' }], groups: [{ id: 'g1', name: 'Choir', unit: 'Lamashegu Assembly' }], departments: [],
   stages: [{ id: 's1', name: 'Member' }], templates: [{ id: 't1', name: 'Welcome', channel: 'sms', subject: null, body: 'Welcome {first_name}!' }],
   placeholders: { '{first_name}': 'First name', '{name}': 'Full name' }, sms: { ready: true, provider: 'Arkesel', sender: 'Grace', max: 640 },
-  email: { ready: false, max: 20000 }, skipped: { no_address: 'No number or e-mail', refused: 'Said no to messages' }, can_set_up: false,
+  whatsapp: { ready: false, max: 1000 }, email: { ready: false, max: 20000 }, skipped: { no_address: 'No number or e-mail', refused: 'Said no to messages' }, can_set_up: false,
 }
+
+const whatsappOff = { ready: false, reports: false, webhook_url: 'https://church.example.test/hooks/whatsapp', verify_token: null, fields: {
+  phone_number_id: { label: 'Phone number ID', secret: false, value: '', saved: null }, token: { label: 'Access token', secret: true, value: '', saved: null },
+  template: { label: 'Template name', secret: false, value: '', saved: null }, language: { label: 'Template language', secret: false, value: '', saved: null },
+  app_secret: { label: 'App secret', secret: true, value: '', saved: null } } }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState({}, '', '/') })
 
@@ -73,7 +79,8 @@ describe('messages', () => {
     const settings = { sms_provider: 'arkesel', sms_sender: 'Grace', country_code: '233', audience_rule: 'not_refused', ready: true,
       providers: { hubtel: 'Hubtel', arkesel: 'Arkesel', mnotify: 'mNotify (BMS)', twilio: 'Twilio' },
       keys: { arkesel: { api_key: { label: 'API key', saved: '…1234' } }, hubtel: {}, mnotify: {}, twilio: {} },
-      audience_rules: { not_refused: 'Everyone who has not said no', agreed: 'Only those who agreed to messages' }, email_ready: false, mail_from: null }
+      audience_rules: { not_refused: 'Everyone who has not said no', agreed: 'Only those who agreed to messages' }, email_ready: false, mail_from: null,
+      whatsapp: whatsappOff }
     const sent = server({ ...base, 'GET /api/message-settings': [200, settings], 'PUT /api/message-settings': [200, settings] })
     render(<App />)
     expect(await screen.findByText('Saved (…1234). Leave empty to keep it.')).toBeTruthy()
@@ -82,5 +89,28 @@ describe('messages', () => {
     await vi.waitFor(() => expect(sent.some((r) => r.method === 'PUT')).toBe(true))
     expect(sent.find((r) => r.method === 'PUT')!.body).toMatchObject({ sms_provider: 'arkesel', keys: {} })
     expect(await screen.findByText('Saved.')).toBeTruthy()
+  })
+
+  it('connects the church WhatsApp account, never shows its secrets, and shows the webhook details for Meta', async () => {
+    window.history.replaceState({}, '', '/app/message-settings')
+    sessionStorage.clear()
+    const settings = { sms_provider: null, sms_sender: null, country_code: '233', audience_rule: 'not_refused', ready: false, providers: { arkesel: 'Arkesel' },
+      keys: { arkesel: {} }, audience_rules: { not_refused: 'Everyone who has not said no' }, email_ready: false, mail_from: null, whatsapp: whatsappOff }
+    const on = { ...settings, whatsapp: { ready: true, reports: true, webhook_url: 'https://church.example.test/hooks/whatsapp', verify_token: 'vt-abc',
+      fields: { ...whatsappOff.fields, phone_number_id: { ...whatsappOff.fields.phone_number_id, value: '109876543210' },
+        token: { ...whatsappOff.fields.token, saved: '…4321' }, template: { ...whatsappOff.fields.template, value: 'zoe_message' },
+        app_secret: { ...whatsappOff.fields.app_secret, saved: '…9876' } } } }
+    const sent = server({ ...base, 'GET /api/message-settings': [200, settings], 'PUT /api/message-settings/whatsapp': [200, on] })
+    render(<App />)
+    fireEvent.change(await screen.findByLabelText(/^Phone number ID/), { target: { value: '109876543210' } })
+    fireEvent.change(screen.getByLabelText(/^Access token/), { target: { value: 'EAAG-typed' } })
+    fireEvent.change(screen.getByLabelText(/^Template name/), { target: { value: 'zoe_message' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save WhatsApp' }))
+    await vi.waitFor(() => expect(sent.some((r) => r.method === 'PUT')).toBe(true))
+    expect(sent.find((r) => r.method === 'PUT')!.body).toMatchObject({ phone_number_id: '109876543210', token: 'EAAG-typed', template: 'zoe_message' })
+    expect((await screen.findByLabelText('Verify token') as HTMLInputElement).value).toBe('vt-abc')
+    expect((screen.getByLabelText(/^Access token/) as HTMLInputElement).value).toBe('')
+    expect(screen.getByText('Saved (…4321). Leave empty to keep it.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Switch WhatsApp off' })).toBeTruthy()
   })
 })

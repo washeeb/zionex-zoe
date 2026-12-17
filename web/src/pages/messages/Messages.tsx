@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { get } from '../../api'
 import { ErrorBar, ListBar, PageHeader, useUi } from '../../components/ui'
 import { go } from '../../router'
-import type { MessageRow, MessageStatus } from './types'
+import { CHANNEL_NAME, toPhone, type MessageRow, type MessageStatus } from './types'
 
 export const at = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
@@ -17,7 +17,7 @@ export function MessageStatusBadge({ status }: { status: MessageStatus }) {
   return <Badge appearance="tint" color={color}>{label}</Badge>
 }
 
-/** SMS and e-mails sent to members from the person's places, and those waiting to go. */
+/** SMS, WhatsApp messages and e-mails sent to members from the person's places, and those waiting to go. */
 export function MessagesPage() {
   const ui = useUi()
   const [tab, setTab] = useState('sent')
@@ -31,16 +31,16 @@ export function MessagesPage() {
     { key: 'when', label: tab === 'sent' ? 'Sent' : 'Goes', render: (m) => at(m.send_at) },
     { key: 'what', label: 'Message', render: (m) => (
       <a href={`/app/messages/${m.id}`} onClick={(e) => { e.preventDefault(); go(`/messages/${m.id}`) }}>
-        {m.channel === 'sms' ? 'SMS' : 'E-mail'}: {m.subject ?? m.preview}
+        {CHANNEL_NAME[m.channel]}: {m.subject ?? m.preview}
       </a>) },
     { key: 'who', label: 'To', render: (m) => m.audience },
-    { key: 'count', label: 'People', render: (m) => (m.status === 'scheduled' ? '' : `${m.to_send ?? 0}${m.channel === 'sms' && m.delivered ? ` · ${m.delivered} delivered` : ''}${m.failed ? ` · ${m.failed} not` : ''}`) },
+    { key: 'count', label: 'People', render: (m) => (m.status === 'scheduled' ? '' : `${m.to_send ?? 0}${toPhone(m.channel) && m.delivered ? ` · ${m.delivered} delivered` : ''}${m.failed ? ` · ${m.failed} not` : ''}`) },
     { key: 'status', label: '', render: (m) => <MessageStatusBadge status={m.status} /> },
     { key: 'by', label: 'By', render: (m) => m.by ?? '' },
   ]
   return (
     <div className={ui.page}>
-      <PageHeader title="Messages" intro="SMS and e-mails to members: to a place, groups, ministries or chosen people, now or at a set time."
+      <PageHeader title="Messages" intro="SMS, WhatsApp and e-mails to members: to a place, groups, ministries or chosen people, now or at a set time."
         actions={data?.can_send && <div className={ui.row}>
           <Button appearance="primary" icon={<PhoneRegular />} onClick={() => go('/messages/new?channel=sms')}>New SMS</Button>
           <Button icon={<MailRegular />} onClick={() => go('/messages/new?channel=email')}>New e-mail</Button>
