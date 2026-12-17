@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\MemberApp;
 
+use App\Domain\Church\ChurchYear;
 use App\Domain\Messages\Messaging;
 use App\Models\Church;
 use Illuminate\Http\JsonResponse;
@@ -53,6 +54,6 @@ final class MemberAppPageController
         $church = Church::query()->firstOrFail();
 
         return response()->json(['name' => $church->name, 'short_name' => $church->short_name, 'has_logo' => (bool) $church->logo_path,
-            'sms' => (bool) $messaging->settings($church->id)->sms_provider]);
+            'sms' => (bool) $messaging->settings($church->id)->sms_provider, 'colour' => ChurchYear::accent($church)['colour']]);
     }
 }

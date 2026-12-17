@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Domain\Church\ChurchDetails;
+use App\Domain\Church\ChurchYear;
 use App\Domain\Licensing\Licence;
 use App\Models\Church;
 use App\Models\ChurchUnit;
@@ -34,6 +35,7 @@ final class ChurchController
             'phone' => 'nullable|string|max:30', 'email' => 'nullable|email|max:255', 'website' => 'nullable|url|max:255',
             'currency' => 'sometimes|required|string|size:3', 'timezone' => 'sometimes|required|timezone:all',
             'uses_areas' => 'sometimes|boolean', 'uses_districts' => 'sometimes|boolean',
+            'colour' => 'nullable|string|max:7', 'church_year' => 'sometimes|boolean',
         ]);
 
         return response()->json($this->present($details->update($this->me($request), $data)));
@@ -66,7 +68,7 @@ final class ChurchController
         $church = Church::query()->first();
 
         return response()->json(['installed' => $church !== null, 'name' => $church?->name, 'short_name' => $church?->short_name,
-            'has_logo' => (bool) $church?->logo_path, 'product' => config('zoe.name')]);
+            'has_logo' => (bool) $church?->logo_path, 'product' => config('zoe.name'), 'colour' => ChurchYear::accent($church)['colour']]);
     }
 
     /** The wizard's steps and whether each is done. Only the super admin and owners run it. */
@@ -112,6 +114,6 @@ final class ChurchController
     private function present(Church $church): array
     {
         return $church->only(['id', 'name', 'short_name', 'code', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts',
-            'setup_completed_at']) + ['has_logo' => (bool) $church->logo_path, 'levels' => config('zoe.levels')];
+            'colour', 'church_year', 'setup_completed_at']) + ['has_logo' => (bool) $church->logo_path, 'levels' => config('zoe.levels'), 'accent' => ChurchYear::accent($church)];
     }
 }

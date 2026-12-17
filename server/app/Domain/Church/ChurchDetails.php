@@ -11,10 +11,10 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use ZionEX\Platform\Audit\Recorder;
 
-/** The church's own details and logo, which levels it uses, and the end of its first-run set-up. */
+/** The church's own details, logo and colour, which levels it uses, and the end of its first-run set-up. */
 final class ChurchDetails
 {
-    public const FIELDS = ['name', 'short_name', 'code', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts'];
+    public const FIELDS = ['name', 'short_name', 'code', 'address', 'phone', 'email', 'website', 'currency', 'timezone', 'uses_areas', 'uses_districts', 'colour', 'church_year'];
 
     public function __construct(private readonly Recorder $recorder, private readonly Authorizer $authz) {}
 
@@ -33,6 +33,13 @@ final class ChurchDetails
             $data['code'] = strtoupper(trim((string) $data['code']));
             if (! preg_match('/^[A-Z0-9]{2,8}$/', $data['code'])) {
                 throw new StructureException('The church code is 2 to 8 letters or digits, such as COP.');
+            }
+        }
+        if (array_key_exists('colour', $data)) {
+            // Any colour the church likes: the theme darkens or lightens it where needed, so words stay readable.
+            $data['colour'] = $data['colour'] ? strtoupper(trim((string) $data['colour'])) : null;
+            if ($data['colour'] !== null && ! preg_match('/^#[0-9A-F]{6}$/', $data['colour'])) {
+                throw new StructureException('Choose the church colour from the colour picker.');
             }
         }
         if (isset($data['currency'])) {

@@ -1,6 +1,6 @@
 // What the member app's server answers (part 11a).
 
-export type Info = { name: string; short_name: string | null; has_logo: boolean; sms: boolean }
+export type Info = { name: string; short_name: string | null; has_logo: boolean; sms: boolean; colour?: string | null }
 
 export type Me = { id: string; first_name: string; last_name: string; number: string; has_password: boolean; passkeys: number }
 
